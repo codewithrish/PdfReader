@@ -5,6 +5,10 @@ import com.codewithrish.pdfreader.core.model.home.Document
 sealed class BookmarksUiEvent {
     data object LoadBookMarks: BookmarksUiEvent()
     data class OnBookmarkClick(val id: Long, val isBookmarked: Boolean): BookmarksUiEvent()
-    data class OnThreeDotClick(val id: Long): BookmarksUiEvent()
+    // Toggle Bottom Sheet
+    data class UpdateSelectedDocument(val document: Document?): BookmarksUiEvent()
+    // Bottom Sheet Options
+    data class ShareDocument(val document: Document): BookmarksUiEvent()
+    data class PrintDocument(val document: Document): BookmarksUiEvent()
     data class DeleteDocument(val document: Document): BookmarksUiEvent()
 }

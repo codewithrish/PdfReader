@@ -9,9 +9,7 @@ import com.codewithrish.pdfreader.core.domain.usecase.UpdateBookmarkStatusUseCas
 import com.codewithrish.pdfreader.core.model.home.Document
 import com.codewithrish.pdfreader.core.model.room.toDocument
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -44,10 +42,15 @@ class BookmarksViewModel @Inject constructor(
                 Timber.tag("BookmarksViewModel").d("DeleteDocument")
                 deleteDocument(event.document)
             }
-
-            is BookmarksUiEvent.OnThreeDotClick -> {
-                Timber.tag("BookmarksViewModel").d("OnThreeDotClick")
-//                updateState { it.copy(isThreeDotMenuVisible = !it.isThreeDotMenuVisible) }
+            is BookmarksUiEvent.PrintDocument -> {
+                Timber.tag("BookmarksViewModel").d("PrintDocument")
+            }
+            is BookmarksUiEvent.ShareDocument -> {
+                Timber.tag("BookmarksViewModel").d("ShareDocument")
+            }
+            is BookmarksUiEvent.UpdateSelectedDocument -> {
+                Timber.tag("BookmarksViewModel").d("UpdateSelectedDocument")
+                updateSelectedDocument(event.document)
             }
         }
     }
@@ -70,11 +73,7 @@ class BookmarksViewModel @Inject constructor(
                         it.copy(isLoading = true)
                     }
                     is DbResultState.Success -> {
-                        val documents: Flow<List<Document>> = result.data.map { entityList ->
-                            entityList.orEmpty() // Handles null lists
-                                .filterNotNull() // Filters out null DocumentEntity
-                                .map { it.toDocument() } // Maps each DocumentEntity to Document
-                        }
+                        val documents = result.data.filterNotNull().map { it.toDocument() }
                         updateState {
                             it.copy(
                                 documents = documents,
@@ -99,7 +98,16 @@ class BookmarksViewModel @Inject constructor(
                     }
                     DbResultState.Idle -> {}
                     DbResultState.Loading -> {}
-                    is DbResultState.Success -> {}
+                    is DbResultState.Success -> updateState { state ->
+                        val selected = state.selectedDocumentForDetails
+                        val updated = (state.documents.firstOrNull { it.id == id } ?: selected?.takeIf { it.id == id })
+                            ?.copy(bookmarked = isBookmarked)
+                        val remaining = state.documents.filterNot { it.id == id }
+                        state.copy(
+                            documents = if (isBookmarked && updated != null) listOf(updated) + remaining else remaining,
+                            selectedDocumentForDetails = if (selected?.id == id) updated else selected,
+                        )
+                    }
                 }
             }
         }
@@ -117,6 +125,12 @@ class BookmarksViewModel @Inject constructor(
                     is DbResultState.Success -> {}
                 }
             }
+        }
+    }
+
+    private fun updateSelectedDocument(document: Document?) {
+        viewModelScope.launch {
+            updateState { it.copy(selectedDocumentForDetails = document) }
         }
     }
 }

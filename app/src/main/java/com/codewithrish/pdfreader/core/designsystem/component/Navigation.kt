@@ -1,7 +1,10 @@
 package com.codewithrish.pdfreader.core.designsystem.component
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Icon
@@ -20,8 +23,10 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons
 import com.codewithrish.pdfreader.ui.theme.PdfReaderTheme
@@ -168,9 +173,9 @@ fun CwrNavigationSuiteScaffold(
 //            containerColor = materialColor().background,
             navigationSuiteColors = NavigationSuiteDefaults.colors(
                 navigationBarContentColor = CwrNavigationDefaults.navigationContentColor(),
-                navigationRailContainerColor = materialColor().background,
-                navigationBarContainerColor = materialColor().background,
-                navigationDrawerContainerColor = materialColor().background,
+                navigationRailContainerColor = materialColor().surfaceContainerLow,
+                navigationBarContainerColor = materialColor().surfaceContainerLow,
+                navigationDrawerContainerColor = materialColor().surfaceContainerLow,
             ),
             modifier = modifier,
         ) {
@@ -195,10 +200,13 @@ class CwrNavigationSuiteScope internal constructor(
         selected = selected,
         onClick = onClick,
         icon = {
-            if (selected) {
-                selectedIcon()
-            } else {
-                icon()
+            val scale by animateFloatAsState(
+                targetValue = if (selected) 1.12f else 1f,
+                animationSpec = spring(dampingRatio = .72f, stiffness = 410f),
+                label = "Selected tab",
+            )
+            Box(Modifier.scale(scale)) {
+                if (selected) selectedIcon() else icon()
             }
         },
         label = label,
@@ -219,13 +227,13 @@ object CwrNavigationDefaults {
 //    fun navigationIndicatorColor() = materialColor().primaryContainer.copy(alpha = 0.2f)
 
     @Composable
-    fun navigationContentColor() = materialColor().primary
+    fun navigationContentColor() = materialColor().onSurfaceVariant
 
     @Composable
-    fun navigationSelectedItemColor() = materialColor().primary
+    fun navigationSelectedItemColor() = materialColor().onPrimaryContainer
 
     @Composable
-    fun navigationIndicatorColor() = materialColor().primaryContainer.copy(alpha = 0.0f)
+    fun navigationIndicatorColor() = materialColor().primaryContainer
 }
 
 @CwrPreviews

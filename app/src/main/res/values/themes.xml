@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.PdfReader" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.PdfReader" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/studio_launch_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Theme.PdfReader.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/studio_launch_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_one_app_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.PdfReader</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
 </resources>

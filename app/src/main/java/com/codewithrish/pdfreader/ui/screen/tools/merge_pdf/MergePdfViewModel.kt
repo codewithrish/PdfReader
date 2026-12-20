@@ -65,7 +65,6 @@ class MergePdfViewModel @Inject constructor(
         viewModelScope.launch {
             updateState { it.copy(isLoading = true) }
             mergePdfUseCase(selectedDocumentIds.map { it.uri }, outputFileName).collectLatest { result ->
-                Timber.tag("MergePdfViewModel").d("mergePdf: $result")
                 when (result) {
                     is DbResultState.Error -> updateState {
                         it.copy(

@@ -1,17 +1,25 @@
 package com.codewithrish.pdfreader.navigation
 
 import androidx.annotation.StringRes
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.codewithrish.pdfreader.R
-import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons.Bookmark
-import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons.BookmarkSelected
+import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons.Home
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons.HomeSelected
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons.Tools
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons.ToolsSelected
-import com.codewithrish.pdfreader.ui.screen.bookmark.BookmarksRoute
+import com.codewithrish.pdfreader.ui.screen.gallery.GalleryTabRoute
 import com.codewithrish.pdfreader.ui.screen.home.HomeGraph
 import com.codewithrish.pdfreader.ui.screen.home.HomeRoute
+import com.codewithrish.pdfreader.ui.screen.settings.SettingsGraph
+import com.codewithrish.pdfreader.ui.screen.settings.SettingsScreen
 import com.codewithrish.pdfreader.ui.screen.tools.ToolsGraph
 import com.codewithrish.pdfreader.ui.screen.tools.ToolsRoute
 import kotlin.reflect.KClass
@@ -33,12 +41,12 @@ enum class TopLevelDestination(
         baseRoute = HomeGraph::class,
     ),
 
-    BOOKMARK(
-        selectedIcon = BookmarkSelected,
-        unselectedIcon = Bookmark,
-        iconTextId = R.string.feature_bookmark,
-        titleTextId = R.string.app_name,
-        route = BookmarksRoute::class,
+    GALLERY(
+        selectedIcon = Icons.Filled.PhotoLibrary,
+        unselectedIcon = Icons.Outlined.PhotoLibrary,
+        iconTextId = R.string.feature_gallery,
+        titleTextId = R.string.feature_gallery,
+        route = GalleryTabRoute::class,
     ),
 
     TOOLS(
@@ -49,4 +57,17 @@ enum class TopLevelDestination(
         route = ToolsRoute::class,
         baseRoute = ToolsGraph::class,
     ),
+
+    SETTINGS(
+        selectedIcon = Icons.Filled.Settings,
+        unselectedIcon = CwrIcons.Settings,
+        iconTextId = R.string.settings,
+        titleTextId = R.string.settings,
+        route = SettingsScreen::class,
+        baseRoute = SettingsGraph::class,
+    ),
 }
+internal fun NavDestination?.dockTab(): TopLevelDestination? =
+    TopLevelDestination.entries.firstOrNull { tab ->
+        this?.hierarchy?.any { it.hasRoute(tab.baseRoute) } == true
+    }

@@ -1,5 +1,6 @@
 package com.codewithrish.pdfreader.ui.helper
 
+import com.codewithrish.pdfreader.core.analytics.NonFatal
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
@@ -44,7 +45,7 @@ object PdfUtils {
             // Save the merged PDF
             outputDocument.save(File(outputPdfPath))
         } catch (e: Exception) {
-            e.printStackTrace()
+            NonFatal.report("pdf_utils", e)
         } finally {
             outputDocument.close()
         }
@@ -116,7 +117,7 @@ object PdfUtils {
                 isLocked = checkIfPdfIsPasswordProtected(uri, context.contentResolver)
             )
         } catch (e: Exception) {
-            e.printStackTrace()
+            NonFatal.report("pdf_utils", e)
             null
         }
     }
@@ -133,7 +134,7 @@ object PdfUtils {
             }
             file.absolutePath
         } catch (e: Exception) {
-            e.printStackTrace()
+            NonFatal.report("pdf_utils", e)
             null
         }
     }
@@ -150,7 +151,7 @@ object PdfUtils {
             pdfRenderer.close()
             pageCount
         } catch (e: IOException) {
-            e.printStackTrace()
+            NonFatal.report("pdf_utils", e)
             0
         } finally {
             fileDescriptor.close()
@@ -164,7 +165,7 @@ object PdfUtils {
             PdfRenderer(parcelFileDescriptor)
             false
         } catch (securityException: SecurityException) {
-            securityException.printStackTrace()
+            NonFatal.report("pdf_utils", securityException)
             true
         }
     }

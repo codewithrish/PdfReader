@@ -1,13 +1,13 @@
 package com.codewithrish.pdfreader.ui.screen.settings
 
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavOptions
 import androidx.navigation.navigation
-import com.codewithrish.pdfreader.navigation.wrapper.animatedComposable
+import com.codewithrish.pdfreader.navigation.wrapper.dashboardComposable
 import com.codewithrish.pdfreader.ui.screen.settings.language_settings.LanguageSettingsScreen
 import com.codewithrish.pdfreader.ui.screen.settings.theme_settings.ThemeSettingsScreen
 import kotlinx.serialization.Serializable
@@ -18,8 +18,8 @@ import kotlinx.serialization.Serializable
 @Serializable object ThemeSettingsRoute
 @Serializable object LanguageSettingsRoute
 
-fun NavController.navigateToSettings() =
-    navigate(route = SettingsGraph)
+fun NavController.navigateToSettings(navOptions: NavOptions) =
+    navigate(route = SettingsScreen, navOptions)
 
 fun NavController.navigateToThemeSettings() =
     navigate(route = ThemeSettingsRoute)
@@ -33,48 +33,41 @@ fun NavGraphBuilder.settingsGraph(
     goBack: () -> Unit,
 ) {
     navigation<SettingsGraph>(startDestination = SettingsScreen) {
-        animatedComposable<SettingsScreen> {
+        dashboardComposable<SettingsScreen> {
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             val settingsUiState by settingsViewModel.state.collectAsStateWithLifecycle()
             val settingsUiEvent = settingsViewModel.onEvent
 
-            Surface {
-                SettingsScreen(
-                    state = settingsUiState,
-                    onEvent = settingsUiEvent,
-                    goToThemeSettings = goToThemeSettings,
-                    goToLanguageSettings = goToLanguageSettings,
-                    goBack = goBack
-                )
-            }
+            SettingsScreen(
+                state = settingsUiState,
+                onEvent = settingsUiEvent,
+                goToThemeSettings = goToThemeSettings,
+                goToLanguageSettings = goToLanguageSettings,
+            )
         }
 
-        animatedComposable<ThemeSettingsRoute> {
+        dashboardComposable<ThemeSettingsRoute> {
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             val settingsUiState by settingsViewModel.state.collectAsStateWithLifecycle()
             val settingsUiEvent = settingsViewModel.onEvent
 
-            Surface {
-                ThemeSettingsScreen(
-                    state = settingsUiState,
-                    onEvent = settingsUiEvent,
-                    goBack = goBack
-                )
-            }
+            ThemeSettingsScreen(
+                state = settingsUiState,
+                onEvent = settingsUiEvent,
+                goBack = goBack
+            )
         }
 
-        animatedComposable<LanguageSettingsRoute> {
+        dashboardComposable<LanguageSettingsRoute> {
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             val settingsUiState by settingsViewModel.state.collectAsStateWithLifecycle()
             val settingsUiEvent = settingsViewModel.onEvent
 
-            Surface {
-                LanguageSettingsScreen(
-                    state = settingsUiState,
-                    onEvent = settingsUiEvent,
-                    goBack = goBack
-                )
-            }
+            LanguageSettingsScreen(
+                state = settingsUiState,
+                onEvent = settingsUiEvent,
+                goBack = goBack
+            )
         }
     }
 }

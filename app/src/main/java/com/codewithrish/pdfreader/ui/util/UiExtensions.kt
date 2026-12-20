@@ -1,6 +1,7 @@
 package com.codewithrish.pdfreader.ui.util
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -15,6 +16,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.codewithrish.pdfreader.ui.screen.home.type
 import java.io.File
 
 /**
@@ -80,26 +82,50 @@ fun Context.launchCustomTab(url: String) {
     customTabsIntent.launchUrl(this, Uri.parse(url))
 }
 
-fun Context.sharePdf(
-    document: Document?,
-) {
-    document?.let {
-        val uri = FileProvider.getUriForFile(this, "${this.packageName}.provider", File(document.path))
-        val shareIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TITLE, document.name)
-            putExtra(Intent.EXTRA_SUBJECT, document.name)
-            type = "application/pdf"
-        }
-        this.startActivity(Intent.createChooser(shareIntent, "Share PDF"))
+fun Context.sharePdf(document: Document?) {
+    document?.let(::shareDocument)
+}
+
+internal fun Context.documentUri(document: Document): Uri {
+    val uri = Uri.parse(document.uri)
+    return if (uri.scheme == "content") uri else
+        FileProvider.getUriForFile(this, "$packageName.provider", File(document.path))
+}
+
+internal fun Context.documentMime(document: Document, uri: Uri): String =
+    document.type.mimeFor(document.name)
+        ?: contentResolver.getType(uri)
+        ?: "application/octet-stream"
+
+internal fun Context.shareDocument(document: Document) {
+    val uri = documentUri(document)
+    val share = Intent(Intent.ACTION_SEND).apply {
+        type = documentMime(document, uri)
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_TITLE, document.name)
+        clipData = ClipData.newRawUri(document.name, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    startActivity(Intent.createChooser(share, null))
+}
+
+internal fun Context.openDocumentExternally(document: Document): Boolean {
+    val uri = documentUri(document)
+    val open = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, documentMime(document, uri))
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    return try {
+        startActivity(open)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 }
 
 fun Context.printPdf(document: Document?) {
     document?.let {
-        val file = File(document.path)
-        val uri = FileProvider.getUriForFile(this, "${this.packageName}.provider", file)
+        val uri = documentUri(document)
 
         val printManager = getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager
         val jobName = "${getString(R.string.app_name)}: ${document.name}"

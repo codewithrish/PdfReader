@@ -41,11 +41,13 @@ import androidx.compose.ui.unit.sp
 import com.codewithrish.pdfreader.R
 import com.codewithrish.pdfreader.core.common.util.DataUnitConverter
 import com.codewithrish.pdfreader.core.designsystem.component.CwrText
+import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons
 import com.codewithrish.pdfreader.core.model.home.Document
 import com.codewithrish.pdfreader.ui.components.HeartExplosionAnimation
 import com.codewithrish.pdfreader.ui.theme.Shape
 import com.codewithrish.pdfreader.ui.theme.materialColor
 import com.codewithrish.pdfreader.ui.theme.materialTextStyle
+import com.codewithrish.pdfreader.ui.theme.pdfRedColor
 import org.joda.time.DateTime
 
 @Composable
@@ -59,11 +61,11 @@ fun DocumentDetails(
     modifier: Modifier = Modifier,
     onDocumentClick: (Document) -> Unit = {},
     optionOneClick: (Long, Boolean) -> Unit = { _, _ -> },
-    optionTwoClick: (Long) -> Unit = { },
+    optionTwoClick: (Document) -> Unit = { },
 ) {
     var bookmarkOffset by remember { mutableStateOf(Offset.Zero) }
     var animationKey by remember { mutableIntStateOf(0) }
-    var previousLikedState by remember { mutableStateOf(document.bookmarked) }
+    var isBookmarked by remember { mutableStateOf(document.bookmarked) }
 
     Box(
         modifier = modifier
@@ -112,7 +114,7 @@ fun DocumentDetails(
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
                 CwrText(
-                    text = "${DataUnitConverter.formatDataSize(document.size)}  |  ${DateTime(document.dateTime).toString("dd MMM yyyy")}",
+                    text = "${DataUnitConverter.formatDataSize(document.size)}  |  ${DateTime(document.modifiedMillis).toString("dd MMM yyyy")}",
                     style = materialTextStyle().bodySmall.copy(
                         letterSpacing = 1.sp
                     ),
@@ -132,13 +134,11 @@ fun DocumentDetails(
                         }
                         .clickable(
                             onClick = {
-                                val newLikedState = !document.bookmarked
-                                optionOneClick(document.id, newLikedState)
-                                // Trigger the animation only if it's being liked (not unliked)
-                                if (newLikedState) {
+                                isBookmarked = !isBookmarked
+                                optionOneClick(document.id, isBookmarked)
+                                if (isBookmarked) {
                                     animationKey++
                                 }
-                                previousLikedState = newLikedState
                             },
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
@@ -146,9 +146,9 @@ fun DocumentDetails(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = optionOneIcon,
+                        imageVector = if (isBookmarked) CwrIcons.BookmarkAdded else CwrIcons.BookmarkAdd,
                         contentDescription = null,
-                        tint = optionOneIconTint,
+                        tint = if (isBookmarked) pdfRedColor else materialColor().onSurface,
                         modifier = Modifier.size(optionIconSize)
                     )
                 }
@@ -161,7 +161,7 @@ fun DocumentDetails(
                         .clip(Shape.small)
                         .background(Color.Transparent)
                         .clickable(
-                            onClick = { optionTwoClick(document.id) },
+                            onClick = { optionTwoClick(document) },
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ),

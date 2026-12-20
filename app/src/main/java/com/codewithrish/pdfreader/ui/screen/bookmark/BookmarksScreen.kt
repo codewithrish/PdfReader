@@ -1,46 +1,36 @@
 package com.codewithrish.pdfreader.ui.screen.bookmark
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import com.codewithrish.pdfreader.R
-import com.codewithrish.pdfreader.core.designsystem.component.CwrContentBox
-import com.codewithrish.pdfreader.core.designsystem.component.CwrText
-import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons
 import com.codewithrish.pdfreader.core.model.home.Document
+import com.codewithrish.pdfreader.core.pdf.PdfTool
 import com.codewithrish.pdfreader.core.ui.TrackScreenViewEvent
-import com.codewithrish.pdfreader.ui.components.EmptyScreenWithText
-import com.codewithrish.pdfreader.ui.components.LoadingScreen
-import com.codewithrish.pdfreader.ui.screen.home.DocumentList
-import com.codewithrish.pdfreader.ui.screen.home.DocumentType
-import com.codewithrish.pdfreader.ui.theme.materialColor
-import com.codewithrish.pdfreader.ui.theme.materialTextStyle
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.io.File
+import com.codewithrish.pdfreader.ui.components.DocumentSearchTopBar
+import com.codewithrish.pdfreader.ui.screen.home.DocumentLibrary
+import com.codewithrish.pdfreader.ui.screen.home.DocumentActions
 
 /**
  * [BookmarksViewModel]
@@ -51,10 +41,13 @@ fun BookmarksScreen(
     state: BookmarksUiState,
     onEvent: (BookmarksUiEvent) -> Unit,
     onDocumentClick: (Document) -> Unit,
-    onSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTool: ((PdfTool, Document) -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
 ) {
+
     val lifecycleOwner = LocalLifecycleOwner.current
+    var searchQuery by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Observe lifecycle events
     DisposableEffect(lifecycleOwner) {
@@ -74,121 +67,47 @@ fun BookmarksScreen(
         }
     }
 
-    var showEmptyScreen by remember { mutableStateOf(false) }
-
     Scaffold (
+        modifier = modifier,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = {
-            BookMarksTopBar(
-                modifier = Modifier.fillMaxWidth(),
-                onSettingsClick = onSettingsClick
-            )
-        },
-        content = { paddingValues ->
-            CwrContentBox(paddingValues = PaddingValues(top = paddingValues.calculateTopPadding(), bottom = 0.dp)) {
-                if (state.isLoading) {
-                    LoadingScreen()
-                }
-                if (!state.isLoading) {
-                    state.documents.collectAsStateWithLifecycle(emptyList()).value.let { documents ->
-                        if (documents.isNotEmpty()) {
-                            documents.forEach { document ->
-                                val file = File(document.path)
-                                if (!file.exists()) {
-                                    onEvent(BookmarksUiEvent.DeleteDocument(document))
-                                }
-                            }.also {
-                                DocumentList(
-                                    documents = documents
-                                        .filter { it.mimeType == DocumentType.PDF.name },
-                                    onDocumentClick = onDocumentClick,
-                                    onBookmarkClick = { id, isBookmarked ->
-                                        onEvent(BookmarksUiEvent.OnBookmarkClick(id, isBookmarked))
-                                    },
-                                    onThreeDotClick = { id ->
-                                        onEvent(BookmarksUiEvent.OnThreeDotClick(id))
-                                    },
-                                    modifier = modifier.fillMaxSize()
-                                )
-                            }
-                        } else {
-                            lifecycleOwner.lifecycleScope.launch {
-                                delay(300)
-                                showEmptyScreen = true
-                            }
-                            if (showEmptyScreen) {
-                                EmptyScreenWithText("Boo! Your bookmarks vanished.\nAdd some to bring them back!")
-                            }
-                        }
+            Column {
+                if (onBack != null && searchQuery == null) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                        Text(stringResource(R.string.feature_bookmark), style = MaterialTheme.typography.titleLarge)
                     }
                 }
+                DocumentSearchTopBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    hint = stringResource(R.string.search_bookmarks),
+                )
+            }
+        },
+        content = { paddingValues ->
+            DocumentLibrary(
+                documents = state.documents,
+                query = searchQuery,
+                isLoading = state.isLoading,
+                bookmarkedOnly = true,
+                onOpen = onDocumentClick,
+                onBookmark = { id, bookmarked -> onEvent(BookmarksUiEvent.OnBookmarkClick(id, bookmarked)) },
+                onOptions = { document -> onEvent(BookmarksUiEvent.UpdateSelectedDocument(document)) },
+                modifier = Modifier.padding(paddingValues),
+            )
+            state.selectedDocumentForDetails?.let { document ->
+                DocumentActions(
+                    document = document,
+                    onDismiss = { onEvent(BookmarksUiEvent.UpdateSelectedDocument(null)) },
+                    onOpen = { onDocumentClick(document) },
+                    onBookmark = { id, bookmarked -> onEvent(BookmarksUiEvent.OnBookmarkClick(id, bookmarked)) },
+                    onChanged = { onEvent(BookmarksUiEvent.LoadBookMarks) },
+                    onTool = onTool,
+                )
             }
         }
     )
     TrackScreenViewEvent(screenName = "Bookmarks Screen")
 }
-
-@Composable
-fun BookMarksTopBar(
-    modifier: Modifier = Modifier,
-    onSettingsClick: () -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .height(56.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        CwrText(
-            text = stringResource(R.string.feature_bookmark),
-            style = materialTextStyle().titleLarge,
-            modifier = Modifier.weight(1f)
-        )
-        Row (
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Icon(
-                imageVector = CwrIcons.Search,
-                contentDescription = "",
-                tint = materialColor().onSurface,
-            )
-            Icon(
-                imageVector = CwrIcons.Settings,
-                contentDescription = "",
-                tint = materialColor().onSurface,
-                modifier = Modifier.clickable {
-                    onSettingsClick()
-                }
-            )
-        }
-    }
-}
-
-//@Composable
-//fun BookMarksTopBar(modifier: Modifier = Modifier) {
-//    Row(
-//        modifier = modifier
-//            .height(56.dp).padding(horizontal = 16.dp),
-//        verticalAlignment = Alignment.CenterVertically,
-//        horizontalArrangement = Arrangement.SpaceBetween
-//    ) {
-//        Icon(
-//            imageVector = CwrIcons.Search,
-//            contentDescription = "",
-//            tint = materialColor().onSurface,
-//        )
-//        CwrText(
-//            text = "Bookmarks",
-//            style = materialTextStyle().titleLarge.copy(fontFamily = poetsenOneFontFamily)
-//        )
-//        Icon(
-//            imageVector = CwrIcons.Settings,
-//            contentDescription = "",
-//            tint = materialColor().onSurface,
-//        )
-//    }
-//}

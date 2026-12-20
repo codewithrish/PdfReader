@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ओपन पीडीएफ</string>
+    <string name="app_name">One App</string>
     <string name="feature_home">होम</string>
     <string name="feature_bookmark">बुकमार्क</string>
     <string name="feature_tools">टूल्स</string>
@@ -31,4 +31,11 @@
     <string name="image_to_pdf">इमेज से पीडीएफ</string>
     <string name="share_app_message">ओपन पीडीएफ - अपने पीडीएफ दस्तावेजों को आसानी से खोलने और प्रबंधित करने के लिए अद्भुत ऐप! 📄✨अभी डाउनलोड करें:</string>
     <string name="share_app_bottomsheet_title">ओपन पीडीएफ साझा करें के माध्यम से</string>
+    <string name="studio_tools_summary">फ़ाइलें व्यवस्थित करें, बदलें और संपादित करें</string>
+    <string name="studio_settings_summary">दिखावट, भाषा और ऐप की जानकारी</string>
+    <string name="open_photo_gallery">फ़ोटो गैलरी</string>
+    <string name="pinned_tools">पिन किए गए टूल</string>
+    <string name="pin_tool">%1$s पिन करें</string>
+    <string name="unpin_tool">%1$s अनपिन करें</string>
+    <string name="feature_gallery">गैलरी</string>
 </resources>

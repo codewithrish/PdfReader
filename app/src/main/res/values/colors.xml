@@ -7,4 +7,6 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="studio_launch_background">#FF101623</color>
+    <color name="one_app_icon_background">#151B32</color>
 </resources>

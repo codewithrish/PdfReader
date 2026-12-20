@@ -3,16 +3,16 @@ package com.codewithrish.pdfreader.ui.screen.settings.language_settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,12 +35,14 @@ fun LanguageSettingsScreen(
     modifier: Modifier = Modifier,
     goBack: () -> Unit,
 ) {
-    Scaffold (
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = {
             LanguageSettingsTopBar(
                 modifier = modifier
                     .fillMaxWidth()
-                    .padding(WindowInsets.statusBars.asPaddingValues()),
+                    .statusBarsPadding(),
                 goBack = goBack
             )
         },
@@ -61,7 +63,7 @@ fun LanguageSettingsScreen(
             LanguageSettingsBottomBar(
                 modifier = modifier
                     .fillMaxWidth()
-                    .padding(WindowInsets.systemBars.asPaddingValues()),
+                    .systemBarsPadding(),
             )
         }
     )

@@ -1,5 +1,24 @@
 package com.codewithrish.pdfreader.ui.screen.settings
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.codewithrish.pdfreader.core.analytics.GrowthProviders
+import com.codewithrish.pdfreader.ui.LocalDashboardDockClearance
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +29,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,8 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.codewithrish.pdfreader.BuildConfig
@@ -30,6 +46,10 @@ import com.codewithrish.pdfreader.core.designsystem.component.CwrIcon
 import com.codewithrish.pdfreader.core.designsystem.component.CwrPreviews
 import com.codewithrish.pdfreader.core.designsystem.component.CwrText
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons
+import com.codewithrish.pdfreader.ui.theme.StudioHero
+import com.codewithrish.pdfreader.ui.theme.StudioTone
+import com.codewithrish.pdfreader.ui.theme.StudioControlShape
+import com.codewithrish.pdfreader.ui.theme.studioPalette
 import com.codewithrish.pdfreader.ui.theme.materialColor
 import com.codewithrish.pdfreader.ui.theme.materialTextStyle
 
@@ -50,11 +70,20 @@ fun SettingsContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollableState)
+            .padding(bottom = LocalDashboardDockClearance.current)
             .padding(16.dp),
     ) {
+        StudioHero(
+            title = stringResource(R.string.settings),
+            subtitle = stringResource(R.string.studio_settings_summary),
+            tone = StudioTone.Violet,
+            followTheme = true,
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
         SettingItem(
             title = stringResource(R.string.theme),
             startIcon = CwrIcons.LightTheme,
+            iconTint = studioPalette().violetInk,
             endIcon = CwrIcons.ChevronRight,
             shape = firstItemRoundedCornerShape(),
             onClick = goToThemeSettings
@@ -62,10 +91,12 @@ fun SettingsContent(
         SettingItem(
             title = stringResource(R.string.language),
             startIcon = CwrIcons.Language,
+            iconTint = studioPalette().mintInk,
             endIcon = CwrIcons.ChevronRight,
-            shape = lastItemRoundedCornerShape(),
+            shape = if (GrowthProviders.notificationsAvailable) RoundedCornerShape(0.dp) else lastItemRoundedCornerShape(),
             onClick = goToLanguageSettings
         )
+        if (GrowthProviders.notificationsAvailable) NotificationSettingsItem()
         CwrHorizontalDivider(
             color = materialColor().surface
         )
@@ -78,11 +109,13 @@ fun SettingsContent(
         SettingItem(
             title = stringResource(R.string.rate_us),
             startIcon = CwrIcons.StarRate,
+            iconTint = studioPalette().amberInk,
             onClick = openPlayStoreForRating
         )
         SettingItem(
             title = stringResource(R.string.privacy_policy),
             startIcon = CwrIcons.PrivacyPolicy,
+            iconTint = studioPalette().roseInk,
             endIcon = CwrIcons.Link,
             onClick = privacyPolicyClick
         )
@@ -93,17 +126,7 @@ fun SettingsContent(
             shape = lastItemRoundedCornerShape(),
             onClick = appVersionClick
         )
-        CwrText(
-            text = "Made with ❤\uFE0F in India",
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp),
-            textAlign = TextAlign.Center,
-            style = materialTextStyle().titleMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            )
-        )
+
     }
 }
 
@@ -119,25 +142,28 @@ fun SettingItem(
     onClick: () -> Unit = {},
 ) {
 
-    CwrCardView (
+    val palette = studioPalette()
+    CwrCardView(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 0.dp, end = 0.dp, bottom = 1.dp),
         shape = shape,
+        borderColor = palette.line,
         onClick = onClick
     ) {
 
         Row(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
-            CwrIcon(
-                imageVector = startIcon,
-                tint = iconTint,
-                contentDescription = null
-            )
+            Box(
+                Modifier.size(40.dp).background(iconTint.copy(alpha = .14f), StudioControlShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                CwrIcon(imageVector = startIcon, tint = iconTint, contentDescription = null)
+            }
 
             CwrText(
                 text = title,
@@ -244,5 +270,38 @@ private fun SettingItemPreview() {
             shape = lastItemRoundedCornerShape(),
             textStyle = materialTextStyle().bodySmall,
         )
+    }
+}
+@Composable
+private fun NotificationSettingsItem() {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val permission = Manifest.permission.POST_NOTIFICATIONS
+    val promptHistory = context.getSharedPreferences("notification_permission", android.content.Context.MODE_PRIVATE)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) GrowthProviders.enablePush(context)
+    }
+    LifecycleResumeEffect(context) {
+        if (promptHistory.getBoolean("asked", false)) GrowthProviders.enablePush(context)
+        onPauseOrDispose {}
+    }
+    SettingItem(
+        title = stringResource(R.string.app_notifications),
+        startIcon = Icons.Outlined.Notifications,
+        endIcon = CwrIcons.ChevronRight,
+        shape = lastItemRoundedCornerShape(),
+    ) {
+        val canAsk = !promptHistory.getBoolean("asked", false) ||
+            activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, permission) } == true
+        if (Build.VERSION.SDK_INT >= 33 && canAsk &&
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        ) {
+            promptHistory.edit().putBoolean("asked", true).apply()
+            launcher.launch(permission)
+        } else {
+            promptHistory.edit().putBoolean("asked", true).apply()
+            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        }
     }
 }

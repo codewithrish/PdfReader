@@ -48,6 +48,7 @@ import com.codewithrish.pdfreader.core.designsystem.component.CwrText
 import com.codewithrish.pdfreader.core.designsystem.component.CwrZoomableImage
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons
 import com.codewithrish.pdfreader.ui.components.CustomRadioButton
+import com.codewithrish.pdfreader.ui.components.LoadingScreen
 import com.codewithrish.pdfreader.ui.helper.getPdfPagesIo
 import com.codewithrish.pdfreader.ui.screen.home.DocumentDetails
 import com.codewithrish.pdfreader.ui.theme.PdfReaderTheme
@@ -102,6 +103,9 @@ fun SplitPdfScreen(
             )
         },
         content = { paddingValues ->
+            if (state.isLoading) {
+                LoadingScreen()
+            }
             if (state.splitPdfDocuments.isNotEmpty()) {
                 CwrContentBox(
                     modifier = modifier.fillMaxSize(),

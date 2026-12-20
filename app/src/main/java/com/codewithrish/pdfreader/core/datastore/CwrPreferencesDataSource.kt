@@ -25,7 +25,7 @@ class CwrPreferencesDataSource @Inject constructor(
                 },
                 darkThemeConfig = when (it.darkThemeConfig) {
                     null,
-                    DarkThemeConfigProto.DARK_THEME_CONFIG_UNSPECIFIED,
+                    DarkThemeConfigProto.DARK_THEME_CONFIG_UNSPECIFIED -> DarkThemeConfig.DARK
                     DarkThemeConfigProto.UNRECOGNIZED,
                     DarkThemeConfigProto.DARK_THEME_CONFIG_FOLLOW_SYSTEM,
                         ->

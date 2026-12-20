@@ -1,14 +1,13 @@
 import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
-import org.gradle.internal.extensions.stdlib.capitalized
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.protobuf)
-    alias(libs.plugins.hilt) // Hilt plugin
-    alias(libs.plugins.ksp) // KSP plugin
+    // Hilt + KSP must be declared in the same scope (not root) — see google/dagger#3965
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
     alias(libs.plugins.crashlytics)
     alias(libs.plugins.googleServices)
     alias(libs.plugins.kotlin.parcelize)
@@ -16,14 +15,23 @@ plugins {
     alias(libs.plugins.firebase.app.distribution)
 }
 
+val growthKeys = listOf(
+    "META_APP_ID", "META_CLIENT_TOKEN", "CLEVERTAP_ACCOUNT_ID", "CLEVERTAP_ACCOUNT_TOKEN",
+    "CLEVERTAP_REGION", "APPSFLYER_DEV_KEY",
+)
+fun quotedConfig(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "com.codewithrish.pdfreader"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.codewithrish.pdfreader"
-        minSdk = 24
-        targetSdk = 35
+        minSdk = 26
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
 
@@ -32,6 +40,11 @@ android {
 
     buildTypes {
         getByName("release") {
+            growthKeys.forEach { key ->
+                val value = providers.gradleProperty(key).orElse(providers.environmentVariable(key)).orElse("").get()
+                buildConfigField("String", key, quotedConfig(value))
+            }
+            manifestPlaceholders["growthCollectionEnabled"] = true
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -45,6 +58,7 @@ android {
             }
         }
         getByName("debug") {
+            manifestPlaceholders["growthCollectionEnabled"] = false
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(
@@ -60,12 +74,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = "11"
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     buildFeatures {
@@ -76,12 +86,19 @@ android {
     packaging {
         resources {
             excludes.add("google/protobuf/field_mask.proto")
+            merges += setOf("META-INF/LICENSE*.md", "META-INF/NOTICE.md")
             excludes += setOf(
                 "META-INF/DEPENDENCIES",
                 "META-INF/NOTICE",
                 "META-INF/LICENSE"
             )
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -103,18 +120,21 @@ protobuf {
     }
 }
 
+// KSP 2 uses KspAATask (not KotlinCompile) — wire proto outputs via dependsOn (google/ksp#1590)
 androidComponents {
     onVariants(selector().all()) { variant ->
         afterEvaluate {
-            val capName = variant.name.capitalized()
-            tasks.getByName<KotlinCompile>("ksp${capName}Kotlin") {
-                setSource(tasks.getByName("generate${capName}Proto").outputs)
+            val capName = variant.name.replaceFirstChar { it.uppercase() }
+            tasks.named("ksp${capName}Kotlin").configure {
+                dependsOn("generate${capName}Proto")
             }
         }
     }
 }
 
 dependencies {
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
@@ -128,8 +148,28 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
+    androidTestImplementation(libs.truth)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+
+    // Unit test: MockK + Flow + coroutines + assertions
+    testImplementation(libs.mockk)
+    testImplementation(libs.turbine)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.truth)
+    // Property-Based Testing (PBT-09)
+    testImplementation(libs.kotest.property)
+    // Hilt testing (unit)
+    testImplementation(libs.hilt.android.testing)
+    kspTest(libs.hilt.compiler)
+    // Room in-memory testing
+    testImplementation(libs.androidx.room.testing)
+
+    // Android instrumented test: MockK Android variant
+    androidTestImplementation(libs.mockk.android)
+    androidTestImplementation(libs.mockk.agent)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
 
     // Proto Buff
     implementation(libs.protobuf.protoc) // Protobuf runtime
@@ -187,16 +227,18 @@ dependencies {
 
     // Firebase
     implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.messaging)
     implementation(libs.firebase.analytics)
-    implementation(libs.firebase.remote.config)
     implementation(libs.firebase.crashlytics)
 
     // Joda Time
     implementation(libs.joda.time)
 
     // MixPanel
-    implementation(libs.mixpanel.android)
+    releaseImplementation(libs.mixpanel.android)
+    releaseImplementation(libs.facebook.core)
+    releaseImplementation(libs.clevertap.android)
+    releaseImplementation(libs.appsflyer.android)
+    releaseImplementation(libs.firebase.messaging)
 
     // Gson
     implementation(libs.gson)
@@ -206,7 +248,11 @@ dependencies {
 
     // Pdf Box
     implementation(libs.pdfbox.android)
-    implementation(libs.fontbox)
+    implementation(libs.mlkit.ocr)
+    implementation(libs.mlkit.translate)
+    implementation(libs.jexcelapi)
+    implementation(libs.poi.scratchpad)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Lottie
     implementation(libs.lottie.compose)
@@ -227,7 +273,7 @@ dependencies {
 //    ./gradlew appDistributionUploadRelease
 
 // Debug
-tasks.register("releaseAndDistributeDebug") {
+tasks.register("assembleAndDistributeDebug") {
     group = "distribution"
     description = "Builds the release APK and uploads it to Firebase App Distribution."
 
@@ -239,7 +285,7 @@ tasks.register("releaseAndDistributeDebug") {
 }
 
 // Release
-tasks.register("releaseAndDistributeRelease") {
+tasks.register("assembleAndDistributeRelease") {
     group = "distribution"
     description = "Builds the release APK and uploads it to Firebase App Distribution."
 

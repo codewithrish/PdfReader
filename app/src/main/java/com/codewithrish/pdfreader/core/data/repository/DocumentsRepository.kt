@@ -9,6 +9,8 @@ import javax.inject.Inject
 
 interface DocumentsRepository {
     fun getAllDocuments(): Flow<List<DocumentEntity?>?>
+    suspend fun getAllDocumentsWithoutFlow(): List<DocumentEntity?>
+    suspend fun getMediaDocuments(): List<DocumentEntity>
     fun getDocumentsByMimeType(mimeType: String): Flow<List<DocumentEntity?>?>
     suspend fun getDocumentById(documentId: Long): DocumentEntity?
     fun getDocumentByIdAsFlow(documentId: Long): Flow<DocumentEntity?>
@@ -16,12 +18,15 @@ interface DocumentsRepository {
     fun searchDocuments(searchQuery: String, mimeType: String): Flow<List<DocumentEntity?>?>
     fun searchByName(searchQuery: String): Flow<List<DocumentEntity?>?>
     suspend fun insertDocument(user: DocumentEntity)
+    suspend fun insertDocuments(documents: List<DocumentEntity>)
     suspend fun updateBookmark(id: Long, bookmarked: Boolean)
+    suspend fun updateFileLocation(id: Long, name: String, path: String, uri: String)
+    suspend fun markPasswordProtected(id: Long)
     // Delete Document
     suspend fun delete(id: Long)
     suspend fun deleteByUri(uri: String)
     // Bookmark
-    fun getBookmarkedDocuments(): Flow<List<DocumentEntity?>?>
+    suspend fun getBookmarkedDocuments(): List<DocumentEntity?>
     suspend fun updateBookmarkStatus(id: Long, isBookmarked: Boolean)
 }
 
@@ -32,6 +37,10 @@ internal class DocumentsRepositoryImpl @Inject constructor(
         return documentDao.getAllDocuments()
     }
 
+    override suspend fun getAllDocumentsWithoutFlow(): List<DocumentEntity?> {
+        return documentDao.getAllDocumentsWithoutFlow()
+    }
+
     override fun getDocumentsByMimeType(mimeType: String): Flow<List<DocumentEntity?>?> {
         return documentDao.getDocumentsByMimeType(mimeType)
     }
@@ -39,6 +48,11 @@ internal class DocumentsRepositoryImpl @Inject constructor(
     override suspend fun insertDocument(user: DocumentEntity) {
         return documentDao.insertDocument(user)
     }
+
+    override suspend fun getMediaDocuments(): List<DocumentEntity> = documentDao.getMediaDocuments()
+
+    override suspend fun insertDocuments(documents: List<DocumentEntity>) =
+        documentDao.insertDocuments(documents)
 
     override suspend fun getDocumentById(documentId: Long): DocumentEntity? {
         return withContext(Dispatchers.IO) {
@@ -69,6 +83,11 @@ internal class DocumentsRepositoryImpl @Inject constructor(
         return documentDao.updateBookmark(id, bookmarked)
     }
 
+    override suspend fun updateFileLocation(id: Long, name: String, path: String, uri: String) =
+        documentDao.updateFileLocation(id, name, path, uri)
+
+    override suspend fun markPasswordProtected(id: Long) = documentDao.markPasswordProtected(id)
+
     override suspend fun delete(id: Long) {
         return documentDao.delete(id)
     }
@@ -78,7 +97,7 @@ internal class DocumentsRepositoryImpl @Inject constructor(
     }
 
     // Bookmark
-    override fun getBookmarkedDocuments(): Flow<List<DocumentEntity?>?> {
+    override suspend fun getBookmarkedDocuments(): List<DocumentEntity?> {
         return documentDao.getBookmarkedDocuments()
     }
 

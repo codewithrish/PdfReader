@@ -12,9 +12,9 @@ import javax.inject.Inject
 class LoadFilesToDbUseCase @Inject constructor(
     private val fileRepository: FileRepository
 ) {
-    operator fun invoke() = channelFlow {
+    operator fun invoke(mediaOnly: Boolean = false) = channelFlow {
         send(Loading)
-        val result = safeDbCall { fileRepository.loadAllFilesToDatabase() }
+        val result = safeDbCall { fileRepository.loadAllFilesToDatabase(mediaOnly) }
         when (result) {
             is Error -> send(Error(result.error))
             is Success -> send(Success(result.data))

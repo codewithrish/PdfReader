@@ -1,6 +1,11 @@
 package com.codewithrish.pdfreader.core.designsystem.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import com.codewithrish.pdfreader.ui.theme.studioGlassFill
+import com.codewithrish.pdfreader.ui.theme.studioGlassRim
+import com.codewithrish.pdfreader.ui.theme.studioPalette
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Card
@@ -28,6 +33,7 @@ fun CwrCardView(
     borderWidth: Dp = 1.dp,           // Added border width
     content: @Composable () -> Unit,
 ) {
+    val palette = studioPalette()
     Card(
         modifier = modifier
             .clickable {
@@ -36,8 +42,8 @@ fun CwrCardView(
         colors = colors,
         elevation = elevation,
         shape = shape,
-        border = BorderStroke(width = borderWidth, color = borderColor)
+        border = BorderStroke(width = borderWidth, brush = studioGlassRim(palette, borderColor))
     ) {
-        content()
+        Column(Modifier.background(studioGlassFill(palette, colors.containerColor))) { content() }
     }
 }

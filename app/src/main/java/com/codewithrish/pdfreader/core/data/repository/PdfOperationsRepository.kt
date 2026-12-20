@@ -1,5 +1,6 @@
 package com.codewithrish.pdfreader.core.data.repository
 
+import com.codewithrish.pdfreader.core.analytics.NonFatal
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -102,7 +103,7 @@ internal class PdfOperationsRepositoryImpl @Inject constructor(
                 return@withContext documentEntities
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            NonFatal.report("pdf_operations_repository", e)
         }
         return documentEntities.toList()
     }
@@ -134,7 +135,7 @@ internal class PdfOperationsRepositoryImpl @Inject constructor(
                         mergedDocument.addPage(document.getPage(i))
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    NonFatal.report("pdf_operations_repository", e)
                 }
             }
             // Save the merged PDF to the Downloads folder
@@ -191,7 +192,7 @@ internal class PdfOperationsRepositoryImpl @Inject constructor(
             // Close the document after pages have been added to mergedDocument
             document?.close()
         } catch (e: Exception) {
-            e.printStackTrace()
+            NonFatal.report("pdf_operations_repository", e)
         } finally {
             mergedDocument.close()  // Close the merged document after saving
         }
@@ -210,7 +211,7 @@ internal class PdfOperationsRepositoryImpl @Inject constructor(
                 null  // Sort order
             )
         } catch (e: Exception) {
-            e.printStackTrace()
+            NonFatal.report("pdf_operations_repository", e)
             null // Return null in case of an exception
         }
     }

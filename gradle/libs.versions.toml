@@ -1,71 +1,85 @@
 [versions]
-agp = "8.7.3"
-jodaTime = "2.12.7"
-kotlin = "2.1.0"
-kotlinPlugin = "1.9.22"
-coreKtx = "1.15.0"
+media3 = "1.11.1"
+agp = "9.5.3"
+jodaTime = "2.15.2"
+kotlin = "2.4.21"
+coreKtx = "1.20.0"
 junit = "4.13.2"
-junitVersion = "1.2.1"
-espressoCore = "3.6.1"
-lifecycleRuntimeKtx = "2.8.7"
-activityCompose = "1.9.3"
-composeBom = "2024.12.01"
-#Proto Buff
-protobuf = "4.29.2"
-protobuf-plugin = "0.9.4"
-#Navigation
-navigationCompose = "2.8.5"
-#Hilt
-hilt = "2.53.1"
-androidxHiltNavigationCompose = "1.2.0"
-#Compose ViewModel
-composeViewModel = "2.8.7"
-#KSP
-ksp = "2.1.0-1.0.29"
-#Datastore
-androidxDataStore = "1.1.1"
-#Pdf Viewer
+junitVersion = "1.3.0"
+espressoCore = "3.7.0"
+lifecycleRuntimeKtx = "2.11.1"
+activityCompose = "1.13.0"
+composeBom = "2026.12.00"
+#Proto Buff — G7: DataStore + Protobuf
+protobuf = "4.37.0"
+protobuf-plugin = "0.10.1"
+#Navigation — G5: Navigation
+navigationCompose = "2.10.2"
+#Hilt — G6: Hilt + Room
+hilt = "2.61"
+androidxHiltNavigationCompose = "1.4.0"
+#Compose ViewModel — G3: Core AndroidX
+composeViewModel = "2.11.1"
+#KSP — G1: must match Kotlin version (see https://github.com/google/ksp/releases)
+ksp = "2.3.15"
+#Datastore — G7
+androidxDataStore = "1.3.0"
+#Pdf Viewer — not in upgrade scope (beta library, keep as-is)
 #bouquet = "1.1.2"
 pdf-viewer-v = "3.2.0-beta.3"
-#Splash Screen
-androidxCoreSplashscreen = "1.0.1"
-#Serialization
-kotlinxSerializationJson = "1.7.3"
-kotlinxSerializationCore = "1.7.3"
-#Time Zone
-kotlinxDatetime = "0.6.1"
-#Tracing
-androidxComposeRuntimeTracing = "1.7.6"
-androidxTracing = "1.3.0-alpha02"
-#Permissions
-accompanist = "0.37.0"
-#Timber Logging
-roomRuntime = "2.6.1"
+#Splash Screen — G12: Misc
+androidxCoreSplashscreen = "1.2.0"
+#Serialization — G5
+kotlinxSerializationJson = "1.13.0"
+kotlinxSerializationCore = "1.13.0"
+#Time Zone — G5: note Instant deprecated in 0.7, use kotlin.time.Instant going forward
+kotlinxDatetime = "0.8.0"
+#Tracing — runtime-tracing is BOM-managed; only androidx-tracing (non-Compose) needs explicit version
+androidxTracing = "2.0.5"
+#Permissions — G4: Accompanist
+accompanist = "0.37.3"
+#Room — G6
+roomRuntime = "2.8.5"
+#Timber Logging — G9: no newer 5.x release available
 timber = "5.0.1"
-#Firebase
-firebaseBom = "33.7.0"
-crashlytics = "3.0.2"
-#MixPanel
-mixpanelAndroid = "7.5.4"
-#Google Services
-google-services = "4.4.2"
-#Gson
-gson = "2.11.0"
-#Google Fonts
-googleFonts = "1.7.6"
-#Pdf Box
-pdfbox = "2.0.29"
+#Firebase — G8
+firebaseBom = "35.3.0"
+crashlytics = "3.0.8"
+#MixPanel — G9: check for newer version at execution; staying on 8.0.3
+mixpanelAndroid = "8.14.0"
+facebookCore = "18.1.3"
+clevertapAndroid = "7.6.0"
+appsflyerAndroid = "6.17.6"
+#Google Services — G8
+google-services = "4.6.0"
+#Gson — G13: candidate for removal if unused
+gson = "2.15.0"
+#Google Fonts — BOM-managed (androidx.compose.ui:ui-text-google-fonts is in Compose BOM)
+#Pdf Box — G11: HIGH RISK group (upgraded separately with manual regression test)
 pdfboxAndroid = "2.0.27.0"
-#Lottie
-lottieCompose = "6.0.1"
-#Coil
-coilCompose = "2.7.0"
-#Firebase App Distribution
-fadVersion = "5.0.0"
-#Custom Chrome Tab
-browser = "1.8.0"
+mlkitOcr = "16.0.1"
+mlkitTranslate = "17.0.3"
+jexcelapi = "2.6.12"
+poi = "6.0.1"
+#Lottie — G10
+lottieCompose = "6.7.1"
+#Coil — G10: Coil 2.7.0 is latest 2.x; Coil 3 migration deferred (breaking API + coordinate change)
+coilCompose = "3.7.0"
+#Firebase App Distribution — G8
+fadVersion = "5.3.1"
+#Custom Chrome Tab — G12
+browser = "1.10.0"
+
+#Testing — MockK (JVM + Android), Kotest-property (PBT), Turbine (Flow), coroutines-test, Truth
+mockk = "1.14.13"
+kotestProperty = "6.2.7"
+turbine = "1.2.1"
+coroutinesTest = "1.11.0"
+truthVersion = "1.4.5"
 
 [libraries]
+media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 joda-time = { module = "joda-time:joda-time", version.ref = "jodaTime" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -132,7 +146,7 @@ androidx-compose-material3-adaptive-navigation = { group = "androidx.compose.mat
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinxSerializationCore" }
 
-androidx-compose-runtime-tracing = { group = "androidx.compose.runtime", name = "runtime-tracing", version.ref = "androidxComposeRuntimeTracing" }
+androidx-compose-runtime-tracing = { group = "androidx.compose.runtime", name = "runtime-tracing" }
 androidx-tracing-ktx = { group = "androidx.tracing", name = "tracing-ktx", version.ref = "androidxTracing" }
 
 #Timber Logging
@@ -146,24 +160,41 @@ firebase-remote-config = { group = "com.google.firebase", name = "firebase-confi
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 
 #MixPanel
+facebook-core = { module = "com.facebook.android:facebook-core", version.ref = "facebookCore" }
+clevertap-android = { module = "com.clevertap.android:clevertap-android-sdk", version.ref = "clevertapAndroid" }
+appsflyer-android = { module = "com.appsflyer:af-android-sdk", version.ref = "appsflyerAndroid" }
 mixpanel-android = { module = "com.mixpanel.android:mixpanel-android", version.ref = "mixpanelAndroid" }
 
 #Gson
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 
-#Google Fonts
-androidx-google-fonts = { module = "androidx.compose.ui:ui-text-google-fonts", version.ref = "googleFonts" }
+#Google Fonts — version managed by Compose BOM
+androidx-google-fonts = { module = "androidx.compose.ui:ui-text-google-fonts" }
 
 #Pdf Box Android
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfboxAndroid" }
-#pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
-fontbox = { module = "org.apache.pdfbox:fontbox", version.ref = "pdfbox" }
+mlkit-ocr = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitOcr" }
+mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitTranslate" }
+jexcelapi = { module = "net.sourceforge.jexcelapi:jxl", version.ref = "jexcelapi" }
+poi-scratchpad = { module = "org.apache.poi:poi-scratchpad", version.ref = "poi" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesTest" }
 
 #Lottie
 lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottieCompose" }
 
 #Coil
-coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coilCompose" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coilCompose" }
+
+#Testing
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+mockk-android = { module = "io.mockk:mockk-android", version.ref = "mockk" }
+mockk-agent = { module = "io.mockk:mockk-agent", version.ref = "mockk" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotestProperty" }
+turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutinesTest" }
+truth = { module = "com.google.truth:truth", version.ref = "truthVersion" }
+hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "hilt" }
+androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "roomRuntime" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -182,6 +213,6 @@ crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlyti
 #Google Services
 googleServices = { id = "com.google.gms.google-services", version.ref = "google-services" }
 #Kotlin Parcelize
-kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize",  version.ref = "kotlinPlugin" }
+kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 #Firebase App Distribution
 firebase-app-distribution = { id = "com.google.firebase.appdistribution", version.ref = "fadVersion" }

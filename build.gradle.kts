@@ -3,8 +3,6 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
-    alias(libs.plugins.hilt) apply false // Hilt plugin
-    alias(libs.plugins.ksp) apply false // KSP plugin
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.crashlytics) apply false
     alias(libs.plugins.googleServices) apply false
@@ -16,7 +14,7 @@ tasks.register("createPackage") {
     doLast {
         // Get the package name input
         println("Enter package name in camel case (e.g., myPackage):")
-        val input = readLine()?.trim()
+        val input = readlnOrNull()?.trim()
 
         if (input.isNullOrEmpty() || !input.matches(Regex("^[a-z][a-zA-Z0-9]*$"))) {
             println("Invalid package name. Please enter a valid camel case name starting with a lowercase letter.")

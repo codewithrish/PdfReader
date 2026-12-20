@@ -1,31 +1,35 @@
 package com.codewithrish.pdfreader.ui.screen.home
 
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlin.time.Duration.Companion.seconds
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.codewithrish.pdfreader.core.common.BaseViewModel
 import com.codewithrish.pdfreader.core.common.network.DbResultState
 import com.codewithrish.pdfreader.core.domain.usecase.CheckFileExistsUseCase
 import com.codewithrish.pdfreader.core.domain.usecase.DeleteDocumentByUriUseCase
 import com.codewithrish.pdfreader.core.domain.usecase.DeleteDocumentUseCase
-import com.codewithrish.pdfreader.core.domain.usecase.GetAllDocumentsUseCase
-import com.codewithrish.pdfreader.core.domain.usecase.GetDocumentByIdAsFlowUseCase
+import com.codewithrish.pdfreader.core.domain.usecase.GetAllDocumentsWithoutFlowUseCase
+import com.codewithrish.pdfreader.core.domain.usecase.GetDocumentByIdUseCase
 import com.codewithrish.pdfreader.core.domain.usecase.LoadFilesToDbUseCase
 import com.codewithrish.pdfreader.core.domain.usecase.UpdateBookmarkStatusUseCase
 import com.codewithrish.pdfreader.core.model.home.Document
-import com.codewithrish.pdfreader.core.model.room.DocumentEntity
 import com.codewithrish.pdfreader.core.model.room.toDocument
-import com.codewithrish.pdfreader.ui.util.toDocumentFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val getDocumentByIdAsFlowUseCase: GetDocumentByIdAsFlowUseCase,
-    private val getAllDocumentsUseCase: GetAllDocumentsUseCase,
+    private val getDocumentByIdUseCase: GetDocumentByIdUseCase,
+//    private val getDocumentByIdAsFlowUseCase: GetDocumentByIdAsFlowUseCase,
+//    private val getAllDocumentsUseCase: GetAllDocumentsUseCase,
+    private val getAllDocumentsWithoutFlowUseCase: GetAllDocumentsWithoutFlowUseCase,
     private val deleteDocumentUseCase: DeleteDocumentUseCase,
     private val updateBookmarkStatusUseCase: UpdateBookmarkStatusUseCase,
     private val loadFilesUseCase: LoadFilesToDbUseCase,
@@ -33,46 +37,59 @@ class HomeViewModel @Inject constructor(
     private val deleteDocumentByUriUseCase: DeleteDocumentByUriUseCase,
 ) : BaseViewModel<HomeUiState, HomeUiEvent>() {
 
+    private var loadJob: Job? = null
+    private var lastScanAt: TimeMark? = null
+    private var mediaOnly = false
+    private var galleryRevision = 0
+
+    internal fun refreshIfStale(mediaOnly: Boolean = false, galleryRevision: Int = 0) {
+        this.mediaOnly = mediaOnly
+        val galleryChanged = this.galleryRevision != galleryRevision
+        if (loadJob?.isActive == true) return
+        this.galleryRevision = galleryRevision
+        if (galleryChanged || lastScanAt?.let { it.elapsedNow() < 30.seconds } != true) {
+            getAllDocuments(scanFiles = true)
+        }
+    }
+
+    internal fun loadCachedMedia() {
+        mediaOnly = true
+        getAllDocuments()
+    }
+
     override fun initState(): HomeUiState = HomeUiState()
 
     override fun onEvent(event: HomeUiEvent) {
         when (event) {
             is HomeUiEvent.OnDocumentsLoadInDb -> {
                 Timber.tag("HomeViewModel").d("OnDocumentsLoadInDb")
-                loadFiles()
+                getAllDocuments(scanFiles = true)
             }
             is HomeUiEvent.OnDocumentsLoad -> {
                 Timber.tag("HomeViewModel").d("OnDocumentsLoad")
                 getAllDocuments()
             }
             is HomeUiEvent.OpenDocument -> {
-                Timber.tag("HomeViewModel").d("OpenDocument: $event")
             }
             is HomeUiEvent.DeleteDocument -> {
-                Timber.tag("HomeViewModel").d("DeleteDocument: $event")
                 deleteDocument(event.document)
             }
 
             is HomeUiEvent.OnBookmarkClick -> {
-                Timber.tag("HomeViewModel").d("OnBookmarkClick: $event")
                 updateBookmarkStatus(event.id, event.isBookmarked)
             }
 
             is HomeUiEvent.CheckFileExists -> {
-                Timber.tag("HomeViewModel").d("CheckFileExists: $event")
                 checkFileExists(event.uri)
             }
 
-            is HomeUiEvent.ShowHideDocumentOptions -> {
-                Timber.tag("HomeViewModel").d("ShowHideDocumentOptions: $event")
-                showHideDocumentOptions(event.showHide, event.documentId)
+            is HomeUiEvent.UpdateSelectedDocument -> {
+                updateSelectedDocument(event.document)
             }
 
             is HomeUiEvent.PrintDocument -> {
-                Timber.tag("HomeViewModel").d("PrintDocument: $event")
             }
             is HomeUiEvent.ShareDocument -> {
-                Timber.tag("HomeViewModel").d("ShareDocument: $event")
             }
         }
     }
@@ -89,25 +106,17 @@ class HomeViewModel @Inject constructor(
                     }
                     DbResultState.Idle -> {}
                     DbResultState.Loading -> {}
-                    is DbResultState.Success -> {}
+                    is DbResultState.Success -> updateState { state ->
+                        state.copy(
+                            documents = state.documents.map { document ->
+                                if (document.id == id) document.copy(bookmarked = isBookmarked) else document
+                            },
+                            selectedDocumentForDetails = state.selectedDocumentForDetails?.let { document ->
+                                if (document.id == id) document.copy(bookmarked = isBookmarked) else document
+                            },
+                        )
+                    }
                 }
-            }
-        }
-    }
-
-    init {
-        onEvent(HomeUiEvent.OnDocumentsLoad)
-    }
-
-    private fun loadFiles() = viewModelScope.launch {
-        loadFilesUseCase().collectLatest { result ->
-            when (result) {
-                is DbResultState.Error -> updateState {
-                    it.copy(errorMessage = Pair(it.errorMessage.first, result.error))
-                }
-                DbResultState.Idle -> {}
-                DbResultState.Loading -> {}
-                is DbResultState.Success -> {}
             }
         }
     }
@@ -127,10 +136,24 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun getAllDocuments() {
-        viewModelScope.launch {
+    private fun getAllDocuments(scanFiles: Boolean = false) {
+        if (loadJob?.isActive == true) return
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             updateState { it.copy(isLoading = true) }
-            getAllDocumentsUseCase().collectLatest { result ->
+            if (scanFiles) {
+                // Wait for the scan and its inserts before reading the document list.
+                loadFilesUseCase(mediaOnly).collect { result ->
+                    if (result is DbResultState.Success) lastScanAt = TimeSource.Monotonic.markNow()
+                    if (result is DbResultState.Error) {
+                        updateState {
+                            it.copy(errorMessage = Pair(it.errorMessage.first, result.error))
+                        }
+                    }
+                }
+            }
+
+            getAllDocumentsWithoutFlowUseCase(mediaOnly).collect { result ->
                 when (result) {
                     is DbResultState.Error -> updateState {
                         it.copy(
@@ -138,30 +161,19 @@ class HomeViewModel @Inject constructor(
                             errorMessage = Pair(it.errorMessage.first, result.error)
                         )
                     }
-                    is DbResultState.Idle -> updateState {
-                        HomeUiState(isLoading = false)
-                    }
-                    is DbResultState.Loading -> updateState {
-                        it.copy(isLoading = true)
-                    }
                     is DbResultState.Success -> {
-                        val documents: Flow<List<Document>> = result.data.map { entityList ->
-                            entityList.orEmpty() // Handles null lists
-                                .filterNotNull() // Filters out null DocumentEntity
-                                .map { it.toDocument() } // Maps each DocumentEntity to Document
+                        val documents = withContext(Dispatchers.Default) {
+                            result.data.filterNotNull().map { entity -> entity.toDocument() }
                         }
-                        updateState {
-                            it.copy(
-                                documents = documents,
-                                isLoading = false,
-                            )
-                        }
+                        updateState { it.copy(documents = documents, isLoading = false) }
                     }
+                    DbResultState.Idle -> updateState { it.copy(isLoading = false) }
+                    DbResultState.Loading -> Unit
                 }
             }
         }
     }
-    
+
     private fun checkFileExists(uri: String) {
         viewModelScope.launch {
             checkFileExistsUseCase(uri).collectLatest { result ->
@@ -194,30 +206,9 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun showHideDocumentOptions(showHide: Boolean, documentId: Long?) {
+    private fun updateSelectedDocument(document: Document?) {
         viewModelScope.launch {
-            updateState { it.copy(showHideDocumentOptions = showHide) }
-            documentId?.let { id ->
-                getDocumentByIdAsFlowUseCase(documentId).collectLatest { result ->
-                    when (result) {
-                        is DbResultState.Error -> updateState {
-                            it.copy(
-                                isLoading = false,
-                                errorMessage = Pair(it.errorMessage.first, result.error)
-                            )
-                        }
-                        is DbResultState.Idle -> updateState {
-                            HomeUiState(isLoading = false)
-                        }
-                        is DbResultState.Loading -> {}
-                        is DbResultState.Success -> updateState {
-                            it.copy(
-                                selectedDocumentForDetails = result.data.toDocumentFlow(),
-                            )
-                        }
-                    }
-                }
-            }
+            updateState { it.copy(selectedDocumentForDetails = document) }
         }
     }
 }

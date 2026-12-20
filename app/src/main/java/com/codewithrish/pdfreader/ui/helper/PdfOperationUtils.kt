@@ -1,5 +1,6 @@
 package com.codewithrish.pdfreader.ui.helper
 
+import com.codewithrish.pdfreader.core.analytics.NonFatal
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -44,7 +45,7 @@ fun unlockPdf(inputPath: String, outputPath: String, password: String) {
         document.close()
         println("PDF unlocked successfully: $outputPath")
     } catch (e: Exception) {
-        e.printStackTrace()
+        NonFatal.report("pdf_operation_utils", e)
         println("Failed to unlock PDF: ${e.message}")
     }
 }
@@ -74,7 +75,7 @@ fun lockPdf(inputPath: String, outputPath: String, userPassword: String, ownerPa
 
         println("PDF locked successfully: $outputPath")
     } catch (e: Exception) {
-        e.printStackTrace()
+        NonFatal.report("pdf_operation_utils", e)
         println("Failed to lock PDF: ${e.message}")
     }
 }
@@ -117,7 +118,7 @@ fun splitPdf(
         // Emit the success state with the list of URIs
         emit(PdfOperationState.Success(pdfUris))
     } catch (e: Exception) {
-        e.printStackTrace()
+        NonFatal.report("pdf_operation_utils", e)
 
         // Emit an error state in case of an exception
         emit(PdfOperationState.Error("An error occurred: ${e.message}"))

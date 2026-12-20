@@ -1,5 +1,6 @@
 package com.codewithrish.pdfreader.ui.permission
 
+import com.codewithrish.pdfreader.core.analytics.NonFatal
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -133,11 +134,11 @@ fun StoragePermissionManager(
                 )
                 CwrText(
                     text = buildAnnotatedString {
-                        append("For your access to document & media files, ")
+                        append("To browse files on this device, ")
                         withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("\"Open PDF\"")
+                            append(context.getString(R.string.app_name))
                         }
-                        append(" needs storage Permission")
+                        append(" needs storage access.")
                     }.toString(),
                     textAlign = TextAlign.Center,
                     color = materialColor().onBackground,
@@ -146,7 +147,7 @@ fun StoragePermissionManager(
                         .align(Alignment.CenterHorizontally)
                 )
                 Button(onClick = { handlePermissionRequest() }) {
-                    CwrText("Allow Storage permissions")
+                    CwrText("Allow file access")
                 }
             }
         }
@@ -171,7 +172,7 @@ fun getManageAppAllFilesAccessPermissionAction(): String? {
         try {
             Settings::class.java.getDeclaredField("ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION").get(null) as? String
         } catch (e: Exception) {
-            e.printStackTrace()
+            NonFatal.report("storage_permission_manager", e)
             null
         }
     } else {

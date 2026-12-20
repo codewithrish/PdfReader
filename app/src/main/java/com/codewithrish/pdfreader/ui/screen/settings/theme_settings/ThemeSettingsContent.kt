@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +30,7 @@ import com.codewithrish.pdfreader.ui.screen.settings.lastItemRoundedCornerShape
 import com.codewithrish.pdfreader.ui.screen.settings.middleItemRoundedCornerShape
 import com.codewithrish.pdfreader.ui.theme.materialColor
 import com.codewithrish.pdfreader.ui.theme.materialTextStyle
+import com.codewithrish.pdfreader.ui.theme.studioPalette
 import com.codewithrish.pdfreader.ui.theme.supportsDynamicTheming
 
 @Composable
@@ -38,6 +42,7 @@ fun ThemeSettingsContent(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
         CwrText(
@@ -100,7 +105,10 @@ fun ThemeSettingItem(
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val palette = studioPalette()
     CwrCardView(
+        colors = CardDefaults.cardColors(containerColor = if (isSelected) palette.violet else palette.card),
+        borderColor = if (isSelected) palette.indigo else palette.line,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 0.dp, end = 0.dp, bottom = 1.dp),

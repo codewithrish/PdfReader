@@ -1,5 +1,6 @@
 package com.codewithrish.pdfreader.ui.helper
 
+import com.codewithrish.pdfreader.core.analytics.NonFatal
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -31,7 +32,7 @@ suspend fun generatePdfThumbnail(
             true
         ).asImageBitmap()
     } catch (e: Exception) {
-        e.printStackTrace()
+        NonFatal.report("pdf_view_utils", e)
         null
     }
 }
@@ -54,7 +55,7 @@ suspend fun getPdfPagesIo(context: Context, uri: Uri): List<Bitmap> = withContex
             page.close()
         }
     } catch (e: Exception) {
-        e.printStackTrace()
+        NonFatal.report("pdf_view_utils", e)
     } finally {
         pdfRenderer?.close()
     }

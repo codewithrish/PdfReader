@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Open PDF</string>
+    <string name="app_name">One App</string>
     <string name="feature_home">Home</string>
     <string name="feature_bookmark">Bookmarks</string>
     <string name="feature_tools">Tools</string>
@@ -30,4 +30,45 @@
     <string name="image_to_pdf">Image To Pdf</string>
     <string name="share_app_message">Check out Open Pdf – the ultimate app to open and manage your PDF documents with ease! 📄✨ Download now:</string>
     <string name="share_app_bottomsheet_title">Share Open Pdf Via</string>
+    <string name="voice_search">Voice search</string>
+    <string name="voice_search_unavailable">Voice search is unavailable on this device</string>
+    <string name="search_documents">Search documents</string>
+    <string name="search_bookmarks">Search bookmarks</string>
+    <string name="search_tools">Search tools</string>
+    <string name="library">Library</string>
+    <string name="no_matching_documents">No documents match your search</string>
+    <string name="no_documents">No documents found on this device</string>
+    <string name="no_bookmarks">Your saved documents will appear here</string>
+    <string name="no_category_documents">No documents in this category</string>
+    <string name="all_documents">All</string>
+    <string name="refresh_library">Refresh library</string>
+    <plurals name="document_count">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <string name="close_pdf_search">Close search</string>
+    <string name="clear_pdf_search">Clear search</string>
+    <string name="no_matching_pdfs">No PDFs match your search</string>
+    <string name="studio_tools_summary">Organize, convert, and edit your files</string>
+    <string name="studio_settings_summary">Appearance, language, and app details</string>
+    <string name="open_photo_gallery">Photo gallery</string>
+    <string name="pinned_tools">Pinned tools</string>
+    <string name="pin_tool">Pin %1$s</string>
+    <string name="unpin_tool">Unpin %1$s</string>
+    <string name="feature_gallery">Gallery</string>
+    <string name="app_notifications">Notifications</string>
+    <string name="welcome_one_app">Welcome to One App</string>
+    <string name="home_workspace">Your workspace</string>
+    <string name="home_welcome_details">Browse documents, explore photos and videos, or try a PDF tool. Your recent files and favorite shortcuts will appear here as you use the app.</string>
+    <string name="home_library_details">Search and organize the files on this device.</string>
+    <string name="home_browse_files">Browse files</string>
+    <string name="home_guide">One App guide</string>
+    <string name="home_guide_images_title">Save PDF pages as photos</string>
+    <string name="home_guide_images_detail">Send selected pages to Gallery or bundle them in a ZIP.</string>
+    <string name="home_guide_photos_title">Make a PDF from photos</string>
+    <string name="home_guide_photos_detail">Combine receipts, notes, or screenshots into one file.</string>
+    <string name="home_guide_compress_title">Make a PDF easier to share</string>
+    <string name="home_guide_compress_detail">Shrink large images before sending your document.</string>
+    <string name="home_notes">Notes</string>
+    <string name="home_reminders">Reminders</string>
 </resources>

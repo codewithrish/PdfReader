@@ -1,40 +1,61 @@
 package com.codewithrish.pdfreader.ui.screen.home
 
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.codewithrish.pdfreader.ui.permission.StoragePermissionManager
+import com.codewithrish.pdfreader.ui.screen.bookmark.bookmarksScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
-import androidx.navigation.compose.composable
+import com.codewithrish.pdfreader.navigation.wrapper.dashboardComposable
 import androidx.navigation.compose.navigation
 import com.codewithrish.pdfreader.core.model.home.Document
+import com.codewithrish.pdfreader.core.pdf.PdfTool
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeGraph
 @Serializable data object HomeRoute
+@Serializable internal data object LibraryRoute
 
 fun NavController.navigateToHome(navOptions: NavOptions) = navigate(route = HomeRoute, navOptions = navOptions)
 
-fun NavGraphBuilder.homeSection(
+internal fun NavGraphBuilder.homeSection(
     onDocumentClick: (Document) -> Unit,
-    onSettingsClick: () -> Unit,
+    onTool: (PdfTool, Document) -> Unit,
+    usageStore: HomeUsageStore,
+    onShortcut: (String) -> Unit,
+    onBackFromBookmarks: () -> Unit,
 ) {
     navigation<HomeGraph>(startDestination = HomeRoute) {
-        composable<HomeRoute> {
-            val homeViewModel: HomeViewModel = hiltViewModel()
-            val homeUiState by homeViewModel.state.collectAsStateWithLifecycle()
-            val homeUiEvent = homeViewModel.onEvent
-
-            Surface {
+        dashboardComposable<HomeRoute> {
+            val usage by usageStore.state.collectAsStateWithLifecycle()
+            val model: HomeRecentsViewModel = hiltViewModel()
+            val recentFlow = remember(model, usage.recent) { model.observe(usage.recent) }
+            val recents by recentFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+            PersonalizedHome(
+                usage = usage,
+                recents = recents,
+                onBrowse = { onShortcut("library") },
+                onOpen = onDocumentClick,
+                onShortcut = onShortcut,
+            )
+        }
+        dashboardComposable<LibraryRoute> {
+            StoragePermissionManager {
+                val model: HomeViewModel = hiltViewModel()
+                val state by model.state.collectAsStateWithLifecycle()
                 HomeScreen(
-                    state = homeUiState,
-                    onEvent = homeUiEvent,
+                    state = state,
+                    onEvent = model.onEvent,
                     onDocumentClick = onDocumentClick,
-                    onSettingsClick = onSettingsClick
+                    onTool = onTool,
+                    onBack = onBackFromBookmarks,
+                    onResumeLibrary = { model.refreshIfStale() },
                 )
             }
         }
+        bookmarksScreen(onDocumentClick, onTool, onBackFromBookmarks)
     }
 }

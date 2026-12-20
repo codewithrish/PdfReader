@@ -11,7 +11,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import kotlin.reflect.KType
 
-inline fun <reified T : Any> NavGraphBuilder.animatedComposable(
+internal inline fun <reified T : Any> NavGraphBuilder.animatedComposable(
     typeMap: Map<KType, @JvmSuppressWildcards NavType<*>> = emptyMap(),
     noinline enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition)? = AnimationTransition.enterTransition,
     noinline exitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition)? = AnimationTransition.exitTransition,
@@ -25,7 +25,21 @@ inline fun <reified T : Any> NavGraphBuilder.animatedComposable(
         exitTransition = exitTransition,
         popEnterTransition = popEnterTransition,
         popExitTransition = popExitTransition,
-        content = content,
-    )
+    ) { entry ->
+        val reveal = LocalNavigationRevealState.current
+        BackRevealSurface(
+            revealedByBack = reveal?.arrivesOnBack(entry.id) == true,
+            leavingOnDockSwitch = reveal?.leavesOnDockSwitch(entry.id) == true,
+        ) { content(entry) }
+    }
 }
 
+internal inline fun <reified T : Any> NavGraphBuilder.dashboardComposable(
+    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) = animatedComposable<T>(
+    enterTransition = null,
+    exitTransition = null,
+    popEnterTransition = null,
+    popExitTransition = null,
+    content = content,
+)

@@ -3,14 +3,20 @@ package com.codewithrish.pdfreader.ui.theme
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
 private val lightScheme = lightColorScheme(
@@ -96,8 +102,7 @@ fun PdfReaderTheme(
     disableDynamicTheming: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    // Color scheme
-    val colorScheme = when {
+    val systemScheme = when {
         androidTheme -> if (darkTheme) darkScheme else lightScheme
         !disableDynamicTheming && supportsDynamicTheming() -> {
             val context = LocalContext.current
@@ -106,10 +111,50 @@ fun PdfReaderTheme(
         else -> if (darkTheme) darkScheme else lightScheme
     }
 
+    val studio = studioColors(darkTheme)
+    val accent = if (darkTheme) StudioPrimary else studio.amberInk
+    val dynamic = !androidTheme && !disableDynamicTheming && supportsDynamicTheming()
+    val colorScheme = systemScheme.copy(
+        primary = if (dynamic) systemScheme.primary else accent,
+        onPrimary = when {
+            dynamic -> systemScheme.onPrimary
+            darkTheme -> StudioOnPrimary
+            else -> Color.White
+        },
+        primaryContainer = studio.amber,
+        onPrimaryContainer = studio.amberInk,
+        secondary = systemScheme.secondary,
+        secondaryContainer = studio.violet,
+        onSecondaryContainer = studio.violetInk,
+        tertiary = studio.mintInk,
+        tertiaryContainer = studio.mint,
+        onTertiaryContainer = studio.mintInk,
+        background = studio.canvas,
+        onBackground = studio.ink,
+        surface = studio.canvas,
+        onSurface = studio.ink,
+        surfaceVariant = studio.card,
+        onSurfaceVariant = studio.muted,
+        surfaceContainerLowest = studio.canvas,
+        surfaceContainerLow = studio.card,
+        surfaceContainer = lerp(studio.card, studio.line, .26f),
+        surfaceContainerHigh = lerp(studio.card, studio.line, .48f),
+        surfaceContainerHighest = lerp(studio.card, studio.line, .77f),
+        surfaceDim = studio.canvas,
+        surfaceBright = studio.card,
+        surfaceTint = if (dynamic) systemScheme.primary else accent,
+        outline = studio.muted,
+        outlineVariant = studio.line,
+    )
+
     MaterialTheme(
       colorScheme = colorScheme,
       typography = Typography,
-      content = content
+      content = {
+          Box(Modifier.fillMaxSize().background(studioBackdrop(studio))) {
+              CompositionLocalProvider(LocalContentColor provides studio.ink, content = content)
+          }
+      }
     )
 }
 

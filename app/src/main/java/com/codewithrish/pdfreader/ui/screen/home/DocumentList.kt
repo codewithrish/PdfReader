@@ -17,7 +17,7 @@ fun DocumentList(
     documents: List<Document>,
     onDocumentClick: (Document) -> Unit,
     onBookmarkClick: (Long, Boolean) -> Unit = {_, _ -> },
-    onThreeDotClick: (Long) -> Unit = { },
+    onThreeDotClick: (Document) -> Unit = { },
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
