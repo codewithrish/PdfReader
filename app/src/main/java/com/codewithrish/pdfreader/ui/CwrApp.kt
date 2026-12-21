@@ -2,18 +2,11 @@ package com.codewithrish.pdfreader.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import kotlin.math.abs
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -52,8 +45,10 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.navigation.NavHostController
 import com.codewithrish.pdfreader.core.designsystem.component.CwrNavigationSuiteScaffold
 import com.codewithrish.pdfreader.core.designsystem.component.CwrText
+import com.codewithrish.pdfreader.navigation.TopLevelDestination
 import com.codewithrish.pdfreader.navigation.dockTab
 import com.codewithrish.pdfreader.navigation.CwrNavHost
+import com.codewithrish.pdfreader.ui.screen.kaju.KajuAssistantHost
 import kotlinx.serialization.Serializable
 
 @Serializable object DashboardGraphRoute
@@ -69,6 +64,7 @@ fun CwrApp(
     modifier: Modifier = Modifier,
     windowAdaptiveInfo: WindowAdaptiveInfo = currentWindowAdaptiveInfo(),
 ) {
+    MobileOnboarding()
     val selected = appState.currentDestination.dockTab()
     val layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(windowAdaptiveInfo)
     if (layoutType == NavigationSuiteType.NavigationBar) {
@@ -76,36 +72,14 @@ fun CwrApp(
         val imeVisible = WindowInsets.ime.getBottom(density) > 0
         var viewingMedia by remember(selected) { mutableStateOf(false) }
         val showDock = !imeVisible && !viewingMedia
-        var compact by remember(selected, imeVisible) { mutableStateOf(false) }
-        val scroll = remember(selected, imeVisible, density) {
-            object : NestedScrollConnection {
-                private val threshold = with(density) { 28.dp.toPx() }
-                private var distance = 0f
-
-                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    if (source != NestedScrollSource.UserInput || abs(consumed.y) <= abs(consumed.x)) return Offset.Zero
-                    if (distance * consumed.y < 0f) distance = 0f
-                    distance += consumed.y
-                    if (abs(distance) >= threshold) {
-                        compact = distance < 0f
-                        distance = 0f
-                    }
-                    return Offset.Zero
-                }
-            }
-        }
-        val dockWidth by animateDpAsState(
-            if (compact) 294.dp else 480.dp,
-            animationSpec = spring(dampingRatio = .87f, stiffness = 360f),
-            label = "Dock width",
-        )
         val clearance = if (showDock) 84.dp + with(density) { WindowInsets.navigationBars.getBottom(this).toDp() } else 0.dp
+        val kajuBottom = if (showDock) 82.dp + with(density) { WindowInsets.navigationBars.getBottom(this).toDp() } else 18.dp
         Box(Modifier.fillMaxSize().imePadding().semantics { testTagsAsResourceId = true }) {
             CompositionLocalProvider(LocalDashboardDockClearance provides clearance, LocalGalleryViewing provides { viewingMedia = it }) {
                 DashboardContent(
                     rootNavController,
                     appState,
-                    modifier.consumeWindowInsets(WindowInsets.navigationBars).nestedScroll(scroll),
+                    modifier.consumeWindowInsets(WindowInsets.navigationBars),
                 )
             }
             if (showDock) {
@@ -119,11 +93,18 @@ fun CwrApp(
                     StudioNavigationDock(
                         destinations = appState.topLevelDestinations,
                         selected = selected,
-                        compact = compact,
                         onSelect = appState::navigateToTopLevelDestination,
-                        modifier = Modifier.widthIn(max = dockWidth).fillMaxWidth(),
+                        modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
                     )
                 }
+            }
+            if (!imeVisible && !viewingMedia) {
+                KajuAssistantHost(
+                    rootNavController = rootNavController,
+                    appState = appState,
+                    showLabelPill = selected == TopLevelDestination.HOME,
+                    bottomPadding = kajuBottom,
+                )
             }
         }
         return

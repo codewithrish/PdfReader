@@ -21,6 +21,7 @@ import com.codewithrish.pdfreader.navigation.dockTab
 import com.codewithrish.pdfreader.navigation.wrapper.DockSwitch
 import com.codewithrish.pdfreader.ui.screen.gallery.navigateToGalleryTab
 import com.codewithrish.pdfreader.ui.screen.home.navigateToHome
+import com.codewithrish.pdfreader.ui.screen.home.navigateToLibrary
 import com.codewithrish.pdfreader.ui.screen.settings.navigateToSettings
 import com.codewithrish.pdfreader.ui.screen.tools.navigateToTools
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +83,7 @@ class CwrAppState(
 
             when (topLevelDestination) {
                 TopLevelDestination.HOME -> navController.navigateToHome(topLevelNavOptions)
+                TopLevelDestination.LIBRARY -> navController.navigateToLibrary(topLevelNavOptions)
                 TopLevelDestination.GALLERY -> navController.navigateToGalleryTab(topLevelNavOptions)
                 TopLevelDestination.TOOLS -> navController.navigateToTools(topLevelNavOptions)
                 TopLevelDestination.SETTINGS -> navController.navigateToSettings(topLevelNavOptions)

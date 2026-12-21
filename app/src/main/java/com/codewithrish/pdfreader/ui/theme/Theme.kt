@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
+import com.codewithrish.pdfreader.multiplatform.MobileDesignTokens
+
 private val lightScheme = lightColorScheme(
     primary = primaryLight,
     onPrimary = onPrimaryLight,
@@ -123,7 +125,9 @@ fun PdfReaderTheme(
         },
         primaryContainer = studio.amber,
         onPrimaryContainer = studio.amberInk,
-        secondary = systemScheme.secondary,
+        secondary = if (darkTheme && !dynamic) Color(MobileDesignTokens.secondary) else systemScheme.secondary,
+        onSecondary = if (darkTheme && !dynamic) StudioOnPrimary else systemScheme.onSecondary,
+        error = if (darkTheme) Color(MobileDesignTokens.error) else systemScheme.error,
         secondaryContainer = studio.violet,
         onSecondaryContainer = studio.violetInk,
         tertiary = studio.mintInk,
@@ -138,7 +142,7 @@ fun PdfReaderTheme(
         surfaceContainerLowest = studio.canvas,
         surfaceContainerLow = studio.card,
         surfaceContainer = lerp(studio.card, studio.line, .26f),
-        surfaceContainerHigh = lerp(studio.card, studio.line, .48f),
+        surfaceContainerHigh = if (darkTheme) Color(MobileDesignTokens.cardRaised) else lerp(studio.card, studio.line, .48f),
         surfaceContainerHighest = lerp(studio.card, studio.line, .77f),
         surfaceDim = studio.canvas,
         surfaceBright = studio.card,

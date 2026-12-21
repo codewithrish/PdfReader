@@ -29,9 +29,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.codewithrish.pdfreader.R
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons
 import com.codewithrish.pdfreader.core.model.home.Document
+import com.codewithrish.pdfreader.core.pdf.findSearchableLibraryPdfs
 import com.codewithrish.pdfreader.ui.theme.StudioControlShape
 import com.codewithrish.pdfreader.ui.theme.StudioFilter
 import com.codewithrish.pdfreader.ui.theme.StudioHero
@@ -57,6 +60,7 @@ import com.codewithrish.pdfreader.ui.theme.studioPalette
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun DocumentLibrary(
@@ -69,17 +73,39 @@ internal fun DocumentLibrary(
     onOptions: (Document) -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: (() -> Unit)? = null,
+    recentIds: List<Long> = emptyList(),
+    onFormPack: (() -> Unit)? = null,
 ) {
     var category by rememberSaveable { mutableStateOf<DocumentType?>(null) }
+    var scope by rememberSaveable { mutableStateOf("all") }
+    val context = LocalContext.current.applicationContext
     val term = query.orEmpty().trim()
-    val matching = remember(documents, term) {
+    val ocrMatches by produceState(initialValue = emptySet<Long>(), context, documents, term) {
+        value = emptySet()
+        if (term.isNotEmpty()) {
+            delay(300)
+            value = findSearchableLibraryPdfs(context, documents, term)
+        }
+    }
+    val matching = remember(documents, term, ocrMatches) {
         val files = if (term.isEmpty()) documents else documents.filter { file ->
-            file.name.contains(term, ignoreCase = true) || file.type.label.contains(term, ignoreCase = true)
+            file.name.contains(term, ignoreCase = true) || file.type.label.contains(term, ignoreCase = true) ||
+                file.id in ocrMatches
         }
         files.sortedByDescending { it.modifiedMillis }.groupBy { it.type }
     }
     val selected = if (category in matching || term.isEmpty()) category else null
-    val sections = if (selected == null) matching else matching.filterKeys { it == selected }
+    val sections = remember(selected, matching, scope, recentIds) {
+        val scoped = when (scope) {
+            "favorites" -> matching.mapValues { (_, files) -> files.filter(Document::bookmarked) }
+            "recent" -> {
+                val positions = recentIds.withIndex().associate { it.value to it.index }
+                matching.mapValues { (_, files) -> files.filter { it.id in positions }.sortedBy { positions[it.id] } }
+            }
+            else -> matching
+        }.filterValues { it.isNotEmpty() }
+        if (selected == null) scoped else scoped.filterKeys { it == selected }
+    }
     val matchingCount = matching.values.sumOf { it.size }
 
     val dockClearance = LocalDashboardDockClearance.current
@@ -106,23 +132,36 @@ internal fun DocumentLibrary(
                 },
             )
         }
-        if (matchingCount > 0) {
+        if (matchingCount > 0 || onFormPack != null) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
                     StudioFilter(
-                        selected = selected == null,
-                        onClick = { category = null },
+                        selected = selected == null && scope == "all",
+                        onClick = { category = null; scope = "all" },
                         label = "${stringResource(R.string.all_documents)} $matchingCount",
                         accent = StudioPrimary,
                     )
                 }
+                if (!bookmarkedOnly && onFormPack != null) {
+                    item {
+                        StudioFilter(scope == "recent", { scope = "recent"; category = null },
+                            stringResource(R.string.home_recent), palette.indigo)
+                    }
+                    item {
+                        StudioFilter(scope == "favorites", { scope = "favorites"; category = null },
+                            stringResource(R.string.feature_bookmark), palette.roseInk)
+                    }
+                    item {
+                        StudioFilter(false, onFormPack, stringResource(R.string.form_pack), palette.amberInk)
+                    }
+                }
                 items(DocumentType.entries.filter { it in matching }, key = { it.name }) { type ->
                     StudioFilter(
                         selected = selected == type,
-                        onClick = { category = type },
+                        onClick = { category = type; scope = "all" },
                         label = "${type.label} ${matching[type]?.size ?: 0}",
                         accent = typeTone(type).highlight,
                     )
@@ -144,7 +183,14 @@ internal fun DocumentLibrary(
                             bookmarkedOnly -> R.string.no_bookmarks
                             else -> R.string.no_documents
                         }
-                        Text(stringResource(message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (scope != "all" || category != null) {
+                                TextButton(onClick = { scope = "all"; category = null }) { Text(stringResource(R.string.all_documents)) }
+                            } else if (onRefresh != null) {
+                                TextButton(onClick = onRefresh) { Text(stringResource(R.string.refresh_library)) }
+                            }
+                        }
                     }
                 }
             }

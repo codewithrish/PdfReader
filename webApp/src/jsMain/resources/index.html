@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>One App</title>
+  <link rel="stylesheet" href="workspace.css">
+  <script defer src="one-app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="nav-rail" aria-label="Primary navigation">
+      <div class="brand">
+        <strong>One App</strong>
+        <span class="brand-sub">Studio workspace</span>
+      </div>
+      <nav id="primary-nav" aria-label="Workspace">
+        <button type="button" data-view="home" aria-current="page">Home</button>
+        <button type="button" data-view="library">Library</button>
+        <button type="button" data-view="bookmarks">Bookmarks</button>
+        <button type="button" data-view="gallery">Gallery</button>
+        <button type="button" data-view="tools">Tools</button>
+        <button type="button" data-view="notes">Notes</button>
+        <button type="button" data-view="reminders">Reminders</button>
+        <button type="button" data-view="vault">Private gallery</button>
+        <button type="button" data-view="settings">Settings</button>
+      </nav>
+    </aside>
+
+    <div class="workspace-area">
+      <p id="workspace-status" class="status-banner" role="status" aria-live="polite"></p>
+
+      <!-- HOME -->
+      <main id="home" class="page">
+        <section id="home-hero" class="hero">
+          <h1 id="home-title">Welcome to One App</h1>
+          <p id="home-subtitle">Browse documents, explore photos and videos, or try a PDF tool. Your files stay in this browser.</p>
+          <div class="actions">
+            <button type="button" class="primary" id="home-browse">Browse files</button>
+            <button type="button" class="hero-secondary" id="home-notes">Notes</button>
+            <button type="button" class="hero-secondary" id="home-reminders">Reminders</button>
+          </div>
+        </section>
+        <section class="stack">
+          <h2 id="home-shortcuts-heading">Quick access</h2>
+          <div id="home-shortcuts" class="card-grid"></div>
+        </section>
+        <section id="home-recent-section" class="stack" hidden>
+          <h2>Recently opened</h2>
+          <div id="home-recents" class="card-grid compact"></div>
+        </section>
+        <section class="stack">
+          <h2 id="home-guide-heading">One App guide</h2>
+          <div id="home-guide" class="glass-panel stack-sm"></div>
+        </section>
+      </main>
+
+      <!-- LIBRARY & BOOKMARKS -->
+      <main id="library" class="page" hidden>
+        <section class="hero compact">
+          <h1 id="library-heading">Library</h1>
+          <p id="library-count">0 files</p>
+        </section>
+        <div class="toolbar">
+          <label class="grow">Search<input id="library-search" type="search" placeholder="Search documents"></label>
+          <label class="file-btn">Import files<input id="library-files" type="file" multiple></label>
+        </div>
+        <div id="library-categories" class="chip-row" role="tablist" aria-label="Document categories"></div>
+        <div id="library-list" class="card-grid"></div>
+        <section id="library-preview" class="glass-panel" aria-label="Document preview" hidden></section>
+      </main>
+
+      <!-- GALLERY -->
+      <main id="gallery" class="page" hidden>
+        <section class="hero compact rose">
+          <h1 id="gallery-heading">Gallery</h1>
+          <p>Photos, videos, albums, favorites, and Images to PDF.</p>
+        </section>
+        <div class="chip-row" id="gallery-sections">
+          <button type="button" class="chip active" data-gallery-section="LIBRARY">Library</button>
+          <button type="button" class="chip" data-gallery-section="VIDEOS">Videos</button>
+          <button type="button" class="chip" data-gallery-section="ALBUMS">Albums</button>
+          <button type="button" class="chip" data-gallery-section="FAVORITES">Favorites</button>
+          <button type="button" class="chip accent" id="gallery-open-vault">Private gallery</button>
+        </div>
+        <div class="toolbar">
+          <label class="grow">Search media<input id="gallery-search" type="search" placeholder="Search photos or videos"></label>
+          <label>Sort<select id="gallery-sort">
+            <option value="RECENT">Newest first</option>
+            <option value="OLDEST">Oldest first</option>
+            <option value="NAME">Name</option>
+          </select></label>
+          <label id="gallery-album-wrap" hidden>Album<select id="gallery-album"></select></label>
+          <label class="file-btn">Import media<input id="gallery-files" type="file" accept="image/*,video/*" multiple></label>
+        </div>
+        <div id="gallery-selection-bar" class="glass-panel row-actions" hidden>
+          <span id="gallery-selection-count">0 selected</span>
+          <button type="button" class="primary" id="gallery-make-pdf">Images to PDF</button>
+          <button type="button" class="secondary" id="gallery-add-album">Save to album</button>
+          <button type="button" class="secondary" id="gallery-clear-selection">Clear</button>
+        </div>
+        <div id="gallery-albums-bar" class="chip-row" hidden></div>
+        <div id="gallery-grid" class="media-grid"></div>
+      </main>
+
+      <!-- TOOLS -->
+      <main id="tools" class="page" hidden>
+        <div id="tools-directory">
+          <section class="hero compact amber">
+            <h1 id="tools-heading">Tools</h1>
+            <p id="tools-summary">Organize, convert, and edit your files locally in this browser.</p>
+          </section>
+          <div class="toolbar">
+            <label class="grow">Search tools<input id="tools-search" type="search" placeholder="Search PDF &amp; Office tools"></label>
+          </div>
+          <div id="tools-groups" class="stack"></div>
+        </div>
+
+        <section id="tool-workbench" class="stack" hidden>
+          <div class="row-between">
+            <button type="button" class="secondary" id="tool-back">← All tools</button>
+            <button type="button" class="secondary" id="tool-pin-btn">Pin</button>
+          </div>
+          <section class="hero compact">
+            <h1 id="tool-title">PDF Tool</h1>
+            <p id="tool-description"></p>
+          </section>
+          <form id="tool-form" class="glass-panel stack-sm">
+            <div id="tool-note" class="callout" hidden></div>
+            <div class="row-actions">
+              <label class="file-btn"><span id="choose-label">Choose files</span><input id="files" type="file" accept=".pdf"></label>
+              <label id="camera-label" class="file-btn secondary-btn" hidden>Capture page<input id="camera-file" type="file" accept="image/*" capture="environment"></label>
+            </div>
+            <ol id="selected" class="file-order" aria-label="Selected files"></ol>
+            <div id="workflow-box" class="stack-sm" hidden>
+              <span class="field-label">Select at least two steps (order shown; Protect runs last)</span>
+              <div id="workflow-steps" class="chip-row"></div>
+            </div>
+            <div class="controls">
+              <label id="page-label">Page selection<input id="pages" type="text" autocomplete="off"></label>
+              <label id="angle-controls" hidden>Rotation<select id="angle">
+                <option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+              </select></label>
+              <label id="text-label" hidden><span id="text-label-title">Text</span><input id="tool-text" type="text"></label>
+              <label id="form-text-label" hidden>Field values (field=value per line)<textarea id="tool-form-text" rows="4"></textarea></label>
+              <label id="position-controls" hidden>Placement<select id="tool-position"></select></label>
+              <label id="margins-controls" hidden>Margins in points (left, top, right, bottom)<input id="tool-margins" type="text" value="24, 24, 24, 24"></label>
+              <label id="region-controls" hidden>Area in percent (left, top, right, bottom)<input id="tool-region" type="text" value="10, 20, 70, 35"></label>
+              <label id="input-pass-controls" hidden>Source password<input id="tool-in-pass" type="password" autocomplete="off"></label>
+              <label id="output-pass-controls" hidden>New password<input id="tool-out-pass" type="password" autocomplete="off"></label>
+              <label id="lang-src-controls" hidden>Source language<input id="tool-lang-src" type="text" value="en"></label>
+              <label id="lang-dst-controls" hidden>Target language<input id="tool-lang-dst" type="text" value="es"></label>
+            </div>
+            <div id="region-preview-box" class="stack-sm" hidden>
+              <div class="row-actions">
+                <button type="button" class="secondary" id="tool-preview-page">Preview page</button>
+                <button type="button" class="secondary" id="tool-prev-page">Prev</button>
+                <span id="tool-preview-caption" class="muted"></span>
+                <button type="button" class="secondary" id="tool-next-page">Next</button>
+              </div>
+              <div class="canvas-wrap"><canvas id="tool-preview-canvas"></canvas></div>
+            </div>
+            <div id="html-preview-box" class="stack-sm" hidden>
+              <p class="muted">Local HTML preview is sandboxed with scripts disabled. Use Print to save complex pages as PDF, or Create PDF for clean text conversion.</p>
+              <iframe id="html-frame" sandbox="" title="HTML preview"></iframe>
+              <button type="button" class="secondary" id="html-print-btn">Print preview</button>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="secondary" id="form-inspect-btn" hidden>Read form fields</button>
+              <button type="submit" class="primary" id="submit" disabled>Create PDF</button>
+              <a id="download" class="secondary-link" download="one-app-result.pdf" hidden>Download output</a>
+            </div>
+            <p id="status" role="status"></p>
+          </form>
+        </section>
+      </main>
+
+      <!-- NOTES -->
+      <main id="notes" class="page" hidden>
+        <section class="hero compact">
+          <h1 id="notes-heading">Notes</h1>
+          <p>Notes, checklists, colors, labels, sketches, voice memos, attachments, and ZIP backup.</p>
+        </section>
+        <div class="chip-row" id="notes-sections">
+          <button type="button" class="chip active" data-note-section="NOTES">All notes</button>
+          <button type="button" class="chip" data-note-section="TASKS">To-dos</button>
+          <button type="button" class="chip" data-note-section="CALENDAR">Calendar</button>
+          <button type="button" class="chip" data-note-section="ARCHIVE">Archive</button>
+          <button type="button" class="chip" data-note-section="TRASH">Trash</button>
+        </div>
+        <div class="split-layout">
+          <section class="stack-sm">
+            <div class="toolbar">
+              <label class="grow">Search<input id="notes-search" type="search" placeholder="Search notes"></label>
+              <label>Sort<select id="notes-sort">
+                <option value="RECENT">Most recent</option>
+                <option value="OLDEST">Oldest first</option>
+                <option value="TITLE">Title A–Z</option>
+              </select></label>
+              <label id="notes-calendar-wrap" hidden>Date<input id="notes-date" type="date"></label>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="primary" id="note-new">New note</button>
+              <button type="button" class="secondary" id="notes-layout-toggle">List view</button>
+              <button type="button" class="secondary" id="notes-backup">Backup ZIP</button>
+              <label class="file-btn secondary-btn">Restore ZIP<input id="notes-restore" type="file" accept=".zip"></label>
+            </div>
+            <div id="notes-labels-bar" class="chip-row"></div>
+            <div id="notes-list" class="notes-grid"></div>
+          </section>
+
+          <form id="note-form" class="glass-panel stack-sm">
+            <h2 id="note-heading">New note</h2>
+            <label>Title<input id="note-title" maxlength="200"></label>
+            <label>Body<textarea id="note-body" rows="5"></textarea></label>
+            <div class="controls">
+              <label class="check"><input id="note-checklist" type="checkbox"> Checklist</label>
+              <label>Color<select id="note-color">
+                <option value="DEFAULT">Default</option>
+                <option value="AMBER">Amber</option>
+                <option value="MINT">Mint</option>
+                <option value="VIOLET">Violet</option>
+                <option value="ROSE">Rose</option>
+                <option value="BLUE">Blue</option>
+              </select></label>
+            </div>
+            <label>Labels (comma-separated)<input id="note-labels" placeholder="work, receipts"></label>
+            <label>Linked reminder<input id="note-reminder" type="datetime-local"></label>
+            <label id="note-task-label" hidden>Checklist items, one per line<textarea id="note-task-lines" rows="4"></textarea></label>
+            <ul id="note-tasks" class="record-list"></ul>
+            <div class="row-actions">
+              <label class="file-btn secondary-btn">Attach photo<input id="note-photo-input" type="file" accept="image/*" multiple></label>
+              <button type="button" class="secondary" id="note-sketch-btn">Sketch</button>
+              <button type="button" class="secondary" id="note-voice-btn">Record voice</button>
+            </div>
+            <div id="note-photos" class="thumb-row"></div>
+            <div id="note-voices" class="stack-sm"></div>
+            <div class="row-actions">
+              <button type="submit" class="primary">Save note</button>
+              <button type="button" class="secondary" id="note-pin-btn">Pin / Unpin</button>
+              <button type="button" class="secondary" id="note-archive-btn">Archive / Restore</button>
+              <button type="button" class="secondary" id="note-export-txt">Export TXT</button>
+              <button type="button" class="secondary" id="note-export-pdf">Export PDF</button>
+              <button type="button" class="secondary danger" id="note-delete-btn">Trash / Delete</button>
+            </div>
+          </form>
+        </div>
+      </main>
+
+      <!-- REMINDERS -->
+      <main id="reminders" class="page" hidden>
+        <section class="hero compact amber">
+          <h1 id="reminders-heading">Reminders</h1>
+          <p>Smart views, custom lists, tags, flags, subtasks, and repeating schedules.</p>
+        </section>
+        <div class="chip-row" id="reminder-views">
+          <button type="button" class="chip active" data-rem-view="TODAY">Today</button>
+          <button type="button" class="chip" data-rem-view="SCHEDULED">Scheduled</button>
+          <button type="button" class="chip" data-rem-view="ALL">All</button>
+          <button type="button" class="chip" data-rem-view="FLAGGED">Flagged</button>
+          <button type="button" class="chip" data-rem-view="COMPLETED">Completed</button>
+          <button type="button" class="chip" data-rem-view="DELETED">Recently deleted</button>
+        </div>
+        <div class="split-layout">
+          <section class="stack-sm">
+            <div class="toolbar">
+              <label class="grow">Search<input id="rem-search" type="search" placeholder="Search reminders"></label>
+              <label>List<select id="rem-list-filter"></select></label>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="primary" id="reminder-new">New reminder</button>
+              <button type="button" class="secondary" id="rem-new-list">+ New list</button>
+              <button type="button" class="secondary" id="rem-del-list">Delete list</button>
+              <button type="button" class="secondary" id="rem-notify-btn">Enable notifications</button>
+            </div>
+            <ul id="reminder-list" class="record-list"></ul>
+          </section>
+
+          <form id="reminder-form" class="glass-panel stack-sm">
+            <h2 id="reminder-heading">New reminder</h2>
+            <label>Title<input id="reminder-title" maxlength="160" required></label>
+            <label>Due date and time (optional)<input id="reminder-time" type="datetime-local"></label>
+            <div class="chip-row">
+              <button type="button" class="chip" id="rem-preset-today">Today 6 PM</button>
+              <button type="button" class="chip" id="rem-preset-tomorrow">Tomorrow 9 AM</button>
+              <button type="button" class="chip" id="rem-preset-week">Next week</button>
+              <button type="button" class="chip" id="rem-clear-date">Clear date</button>
+            </div>
+            <div class="controls">
+              <label>Repeat<select id="rem-repeat">
+                <option value="NONE">Never</option>
+                <option value="DAILY">Daily</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="MONTHLY">Monthly</option>
+              </select></label>
+              <label>List<select id="rem-list"></select></label>
+            </div>
+            <label class="check"><input id="rem-flag" type="checkbox"> Flagged</label>
+            <label>Tags (comma-separated)<input id="rem-tags" placeholder="home, bills"></label>
+            <label>Notes<textarea id="reminder-details" rows="3"></textarea></label>
+            <label>Subtasks, one per line<textarea id="rem-steps" rows="3"></textarea></label>
+            <div class="row-actions">
+              <button type="submit" class="primary">Save reminder</button>
+              <button type="button" class="secondary" id="rem-recover-btn" hidden>Recover</button>
+              <button type="button" class="secondary danger" id="rem-trash-btn" hidden>Trash / Delete</button>
+            </div>
+          </form>
+        </div>
+      </main>
+
+      <!-- PRIVATE GALLERY -->
+      <main id="vault" class="page" hidden>
+        <section class="hero compact">
+          <h1 id="vault-heading">Private gallery</h1>
+          <p>Encrypted with AES-256-GCM &amp; PBKDF2 in isolated browser storage. Locks automatically when this tab loses focus.</p>
+        </section>
+        <section id="vault-locked-panel" class="glass-panel stack-sm">
+          <h2 id="vault-lock-title">Private gallery is locked</h2>
+          <label>Passphrase<input id="vault-pass" type="password" autocomplete="off"></label>
+          <label id="vault-confirm-wrap" hidden>Confirm passphrase<input id="vault-pass-confirm" type="password" autocomplete="off"></label>
+          <div class="row-actions">
+            <button type="button" class="primary" id="vault-unlock-btn">Unlock</button>
+          </div>
+          <p id="vault-status" role="status"></p>
+        </section>
+        <section id="vault-open-panel" class="stack-sm" hidden>
+          <div class="toolbar">
+            <label class="grow">Search<input id="vault-search" type="search" placeholder="Search private images"></label>
+            <label class="check"><input id="vault-favs" type="checkbox"> Favorites</label>
+            <label>Sort<select id="vault-sort">
+              <option value="RECENT">Newest first</option>
+              <option value="OLDEST">Oldest first</option>
+              <option value="NAME">Name</option>
+            </select></label>
+            <label class="file-btn">Import images<input id="vault-files" type="file" accept="image/*" multiple></label>
+            <button type="button" class="secondary" id="vault-lock-btn">Lock</button>
+          </div>
+          <div id="vault-grid" class="media-grid"></div>
+        </section>
+      </main>
+
+      <!-- SETTINGS -->
+      <main id="settings" class="page" hidden>
+        <section class="hero compact">
+          <h1 id="settings-heading">Settings</h1>
+          <p id="settings-summary">Appearance, language, and app details</p>
+        </section>
+        <section class="glass-panel stack-sm">
+          <label><span id="settings-theme-label">Select Theme</span><select id="settings-theme">
+            <option value="FOLLOW_SYSTEM">System Default</option>
+            <option value="LIGHT">Light</option>
+            <option value="DARK">Dark</option>
+          </select></label>
+          <label><span id="settings-lang-label">Language</span><select id="settings-language">
+            <option value="ENGLISH">English</option>
+            <option value="HINDI">हिन्दी</option>
+          </select></label>
+          <div class="row-between">
+            <span id="settings-notif-label">Notifications</span>
+            <button type="button" class="secondary" id="settings-notif-btn">Request permission</button>
+          </div>
+          <p class="muted" id="settings-version">One App 1.0.0 · Responsive Web (Mobile &amp; Desktop)</p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: Lightbox / Video / Sketch -->
+  <dialog id="lightbox-dialog" class="modal">
+    <div class="modal-body stack-sm">
+      <div class="row-between">
+        <strong id="lightbox-title">Preview</strong>
+        <button type="button" class="secondary" id="lightbox-close">Close</button>
+      </div>
+      <div id="lightbox-content" class="lightbox-stage"></div>
+      <div class="row-between" id="lightbox-nav">
+        <button type="button" class="secondary" id="lightbox-prev">Previous</button>
+        <span id="lightbox-count" class="muted"></span>
+        <button type="button" class="secondary" id="lightbox-next">Next</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="sketch-dialog" class="modal">
+    <div class="modal-body stack-sm">
+      <strong>Sketch</strong>
+      <canvas id="sketch-canvas" width="560" height="560"></canvas>
+      <div class="row-actions">
+        <button type="button" class="secondary" id="sketch-cancel">Cancel</button>
+        <button type="button" class="secondary" id="sketch-undo">Undo</button>
+        <button type="button" class="primary" id="sketch-save">Save sketch</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

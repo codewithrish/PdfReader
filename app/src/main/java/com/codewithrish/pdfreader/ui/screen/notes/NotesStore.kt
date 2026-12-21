@@ -24,6 +24,8 @@ import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -54,6 +56,8 @@ internal data class Note(
     val title: String = "",
     val body: String = "",
     val photos: List<String> = emptyList(),
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault
     val modifiedAt: Long = System.currentTimeMillis(),
     val checklist: Boolean = false,
     val tasks: List<NoteTask> = emptyList(),

@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import com.codewithrish.pdfreader.ui.screen.notes.NotesRoute
+import com.codewithrish.pdfreader.ui.screen.onesend.OneSendNavRoute
 import com.codewithrish.pdfreader.ui.screen.reminders.RemindersRoute
 import androidx.navigation.compose.NavHost
 import com.codewithrish.pdfreader.core.model.home.Document
@@ -33,11 +34,13 @@ import com.codewithrish.pdfreader.ui.screen.home.toolShortcut
 import com.codewithrish.pdfreader.core.pdf.PdfTool
 import com.codewithrish.pdfreader.ui.screen.document_viewer.navigateToViewDocument
 import com.codewithrish.pdfreader.ui.screen.home.HomeGraph
-import com.codewithrish.pdfreader.ui.screen.home.LibraryRoute
 import com.codewithrish.pdfreader.ui.screen.home.DocumentType
 import com.codewithrish.pdfreader.ui.screen.home.type
 import com.codewithrish.pdfreader.ui.screen.home.homeSection
+import com.codewithrish.pdfreader.ui.screen.tools.editor.navigateToPdfEditor
+import com.codewithrish.pdfreader.ui.screen.tools.zip.navigateToZipExtract
 import com.codewithrish.pdfreader.ui.screen.tools.workbench.navigateToPdfTool
+import com.codewithrish.pdfreader.ui.screen.workflows.navigateToWorkflows
 import com.codewithrish.pdfreader.ui.screen.settings.navigateToLanguageSettings
 import com.codewithrish.pdfreader.ui.screen.settings.navigateToThemeSettings
 import com.codewithrish.pdfreader.ui.screen.settings.settingsGraph
@@ -88,22 +91,32 @@ fun CwrNavHost(
     fun openTool(tool: PdfTool, document: Document? = null) {
         analytics.track(GrowthEvent.PDF_TOOL_OPEN, "tool" to tool.name.lowercase())
         usage.recordAction(toolShortcut(tool))
-        if (document == null) rootNavController.navigateToPdfTool(tool)
+        if (tool == PdfTool.WORKFLOW && document == null) rootNavController.navigateToWorkflows()
+        else if (document == null) rootNavController.navigateToPdfTool(tool)
         else rootNavController.navigateToPdfTool(tool, Uri.parse(document.uri))
     }
 
     fun useShortcut(id: String) {
         when (id) {
+            "onesend" -> {
+                usage.recordAction(id)
+                rootNavController.navigate(OneSendNavRoute()) { launchSingleTop = true }
+            }
             "notes" -> rootNavController.navigate(NotesRoute()) { launchSingleTop = true }
             "reminders" -> rootNavController.navigate(RemindersRoute()) { launchSingleTop = true }
-            "library" -> navController.navigate(LibraryRoute) { launchSingleTop = true }
+            "private" -> rootNavController.navigateToPrivateGallery()
+            "library" -> appState.navigateToTopLevelDestination(TopLevelDestination.LIBRARY)
             HomeShortcut.Gallery.id -> appState.navigateToTopLevelDestination(TopLevelDestination.GALLERY)
             HomeShortcut.Bookmarks.id -> {
                 usage.recordAction(id)
                 navController.navigate(BookmarksRoute) { launchSingleTop = true }
             }
             HomeShortcut.Tools.id -> appState.navigateToTopLevelDestination(TopLevelDestination.TOOLS)
-            else -> PdfTool.entries.firstOrNull { toolShortcut(it) == id }?.let { openTool(it) }
+            else -> if (id.startsWith("note:")) {
+                rootNavController.navigate(NotesRoute(noteId = id.removePrefix("note:"))) { launchSingleTop = true }
+            } else {
+                PdfTool.entries.firstOrNull { toolShortcut(it) == id }?.let { openTool(it) }
+            }
         }
     }
 
@@ -138,6 +151,9 @@ fun CwrNavHost(
             )
             toolsSection(
                 onToolClick = { openTool(it) },
+                onOneSend = { useShortcut("onesend") },
+                onEditPdf = { rootNavController.navigateToPdfEditor() },
+                onExtractZip = { rootNavController.navigateToZipExtract() },
             )
             settingsGraph(
                 goToThemeSettings = navController::navigateToThemeSettings,

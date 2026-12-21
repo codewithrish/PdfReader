@@ -64,6 +64,7 @@ import com.codewithrish.pdfreader.ui.components.DocumentSearchTopBar
 import com.codewithrish.pdfreader.ui.LocalDashboardDockClearance
 import com.codewithrish.pdfreader.ui.permission.StoragePermissionManager
 import com.codewithrish.pdfreader.ui.screen.home.DocumentActions
+import com.codewithrish.pdfreader.ui.screen.onesend.LocalOneSendLauncher
 import com.codewithrish.pdfreader.ui.screen.home.DocumentType
 import com.codewithrish.pdfreader.ui.screen.home.HomeUiEvent
 import com.codewithrish.pdfreader.ui.screen.home.HomeViewModel
@@ -381,6 +382,16 @@ private fun PhotoGallery(
                             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 5.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
+                            val launchOneSend = LocalOneSendLauncher.current
+                            TextButton(onClick = {
+                                val uris = selectedPhotos.mapNotNull { runCatching { context.documentUri(it) }.getOrNull() }
+                                if (uris.isNotEmpty()) {
+                                    clearSelection()
+                                    launchOneSend(uris, false)
+                                }
+                            }) {
+                                Text(stringResource(R.string.onesend_title))
+                            }
                             TextButton(onClick = { report { context.sharePhotos(selectedPhotos) } }) {
                                 Icon(Icons.Outlined.Share, null, Modifier.size(17.dp))
                                 Text("Share", Modifier.padding(start = 6.dp))
@@ -431,7 +442,7 @@ private fun PhotoGallery(
                                     section = filter
                                     albumKey = null
                                     scope.launch { gridState.scrollToItem(0) }
-                                }, filter.label, StudioPrimary)
+                                }, if (filter == GallerySection.Library) stringResource(R.string.gallery_all_media) else filter.label, StudioPrimary)
                             }
                         }
                         GallerySortButton(sort) { sort = it; scope.launch { gridState.scrollToItem(0) } }
@@ -526,7 +537,6 @@ private fun PhotoGallery(
         DocumentActions(
             document = photo,
             onDismiss = { optionsId = null },
-            onOpen = null,
             onBookmark = { _, _ -> onFavorite(photo) },
             onChanged = { updated ->
                 if (updated?.id != photo.id) {

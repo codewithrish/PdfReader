@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zip_title">ZIP निकालें</string>
+    <string name="zip_choose">ZIP फ़ाइल चुनें</string>
+    <string name="zip_empty_hint">किसी भी ZIP फ़ोल्डर को उसी फ़ोल्डर में सुरक्षित रूप से निकालने के लिए खोलें — 100% ऑफ़लाइन। फ़ाइल मैनेजर से .zip को One App में भी खोल सकते हैं।</string>
+    <string name="zip_extract_here">यहाँ निकालें</string>
+    <string name="zip_choose_folder">फ़ोल्डर चुनें</string>
+    <string name="zip_destination_same">वर्तमान फ़ोल्डर: %1$s</string>
+    <string name="zip_destination_fallback">Android ने स्रोत फ़ोल्डर में लिखने की अनुमति नहीं दी। यह Downloads/OneApp/%1$s में निकलेगा, या नीचे फ़ोल्डर चुनें।</string>
+    <string name="zip_meta">%1$d फ़ाइलें · %2$d आइटम</string>
+    <string name="zip_extracting">%2$d में से %1$d फ़ाइलें निकल रही हैं…</string>
+    <string name="zip_done">%1$d फ़ाइलें निकल गईं</string>
+    <string name="zip_saved_to">सहेजा गया: %1$s</string>
+    <string name="zip_open_error">यह ZIP फ़ाइल पढ़ी नहीं जा सकी।</string>
+    <string name="zip_extract_error">यह ZIP फ़ाइल निकाली नहीं जा सकी।</string>
+    <string name="zip_preview_title">अंदर की फ़ाइलें</string>
+    <string name="zip_more_entries">…और %1$d अन्य</string>
+</resources>

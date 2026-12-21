@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workbench_cta_unlock">Unlock PDF</string>
+    <string name="workbench_cta_compress">Compress PDF</string>
+    <string name="workbench_cta_sign">Sign PDF</string>
+    <string name="workbench_cta_watermark">Add watermark</string>
+    <string name="workbench_cta_protect">Protect PDF</string>
+    <string name="workbench_cta_saved">Saved</string>
+    <string name="workbench_password_label">PDF password</string>
+    <string name="workbench_done_snackbar">Done — ready to preview, save, or share.</string>
+    <string name="workbench_saved_snackbar">Saved copy to storage.</string>
+    <string name="workbench_share_snackbar">Opening share sheet…</string>
+    <string name="workbench_onesend_snackbar">Opening OneSend…</string>
+
+    <string name="watermark_style">Watermark style</string>
+    <string name="watermark_style_diagonal">Diagonal</string>
+    <string name="watermark_style_center">Center</string>
+    <string name="watermark_style_tiled">Tiled grid</string>
+    <string name="watermark_style_top">Top banner</string>
+    <string name="watermark_style_bottom">Bottom stamp</string>
+    <string name="watermark_angle">Angle: %1$d°</string>
+    <string name="watermark_size">Font size: %1$d</string>
+    <string name="watermark_opacity">Opacity: %1$d%%</string>
+    <string name="watermark_color">Color</string>
+    <string name="watermark_preview">Live watermark preview</string>
+    <string name="watermark_sample_text">CONFIDENTIAL</string>
+
+    <string name="sign_mode_draw">Draw signature</string>
+    <string name="sign_mode_type">Type signature</string>
+    <string name="sign_saved_title">Saved signatures</string>
+    <string name="sign_draw_hint">Draw your signature below</string>
+    <string name="sign_placeholder">Sign here with your finger</string>
+    <string name="sign_save_button">Save &amp; use</string>
+    <string name="sign_saved_toast">Signature saved for future use.</string>
+    <string name="sign_clear">Clear pad</string>
+    <string name="sign_delete">Delete signature</string>
+    <string name="sign_clear_selection">Clear selection</string>
+    <string name="sign_expand_fullscreen">Full screen</string>
+    <string name="sign_close_fullscreen">Close full screen</string>
+    <string name="sign_fullscreen_hint">Sign across the line below for sharper detail</string>
+</resources>

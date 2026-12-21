@@ -5,15 +5,35 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.codewithrish.pdfreader.core.analytics.GrowthProviders
 import com.codewithrish.pdfreader.ui.LocalDashboardDockClearance
 import androidx.compose.foundation.background
@@ -65,7 +85,48 @@ fun SettingsContent(
     appVersionClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val scrollableState = rememberScrollState()
+    var showPro by remember { mutableStateOf(false) }
+    var proStatus by remember { mutableStateOf("") }
+    var cacheBytes by remember { mutableLongStateOf(0L) }
+    var cacheCleared by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        cacheBytes = withContext(Dispatchers.IO) { folderBytes(context.cacheDir) }
+    }
+    val previewNotice = stringResource(R.string.pro_preview_notice)
+
+    if (showPro) {
+        AlertDialog(
+            onDismissRequest = { showPro = false; proStatus = "" },
+            title = { Text(stringResource(R.string.pro_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.pro_subtitle))
+                    Text(stringResource(R.string.pro_free_note), style = materialTextStyle().bodySmall)
+                    Button(onClick = { proStatus = previewNotice }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.pro_lifetime))
+                    }
+                    OutlinedButton(onClick = { proStatus = previewNotice }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.pro_monthly))
+                    }
+                    TextButton(onClick = { proStatus = previewNotice }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.pro_restore))
+                    }
+                    if (proStatus.isNotEmpty()) {
+                        Text(proStatus, style = materialTextStyle().bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPro = false; proStatus = "" }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -80,6 +141,16 @@ fun SettingsContent(
             followTheme = true,
             modifier = Modifier.padding(bottom = 16.dp),
         )
+        SettingItem(
+            title = stringResource(R.string.pro_title),
+            startIcon = Icons.Outlined.WorkspacePremium,
+            iconTint = studioPalette().amberInk,
+            endText = stringResource(R.string.pro_lifetime_short),
+            endIcon = CwrIcons.ChevronRight,
+            shape = singleItemRoundedCornerShape(),
+            onClick = { showPro = true }
+        )
+        CwrHorizontalDivider(color = materialColor().surface)
         SettingItem(
             title = stringResource(R.string.theme),
             startIcon = CwrIcons.LightTheme,
@@ -97,6 +168,33 @@ fun SettingsContent(
             onClick = goToLanguageSettings
         )
         if (GrowthProviders.notificationsAvailable) NotificationSettingsItem()
+        CwrHorizontalDivider(
+            color = materialColor().surface
+        )
+        SettingItem(
+            title = stringResource(R.string.settings_privacy),
+            startIcon = Icons.Outlined.Shield,
+            iconTint = studioPalette().mintInk,
+            endText = stringResource(R.string.settings_offline_badge),
+            shape = firstItemRoundedCornerShape(),
+        )
+        SettingItem(
+            title = if (cacheCleared) stringResource(R.string.settings_cache_cleared) else stringResource(R.string.settings_clear_cache),
+            startIcon = Icons.Outlined.CleaningServices,
+            iconTint = studioPalette().indigo,
+            endText = Formatter.formatShortFileSize(context, cacheBytes),
+            shape = lastItemRoundedCornerShape(),
+            onClick = {
+                scope.launch {
+                    val remaining = withContext(Dispatchers.IO) {
+                        clearTempCache(context.cacheDir)
+                        folderBytes(context.cacheDir)
+                    }
+                    cacheBytes = remaining
+                    cacheCleared = true
+                }
+            }
+        )
         CwrHorizontalDivider(
             color = materialColor().surface
         )
@@ -272,6 +370,7 @@ private fun SettingItemPreview() {
         )
     }
 }
+
 @Composable
 private fun NotificationSettingsItem() {
     val context = LocalContext.current
@@ -303,5 +402,17 @@ private fun NotificationSettingsItem() {
             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }
+    }
+}
+
+private fun folderBytes(dir: File?): Long {
+    if (dir == null || !dir.exists()) return 0L
+    return dir.walkTopDown().filter(File::isFile).sumOf(File::length)
+}
+
+private fun clearTempCache(dir: File?) {
+    if (dir == null || !dir.exists()) return
+    dir.listFiles()?.forEach { child ->
+        runCatching { child.deleteRecursively() }
     }
 }

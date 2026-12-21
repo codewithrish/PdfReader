@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
@@ -57,6 +58,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import com.codewithrish.pdfreader.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons
 import com.codewithrish.pdfreader.core.model.home.Document
 import com.codewithrish.pdfreader.core.pdf.PdfTool
+import com.codewithrish.pdfreader.ui.screen.onesend.LocalOneSendLauncher
+import com.codewithrish.pdfreader.ui.util.documentUri
 import com.codewithrish.pdfreader.ui.util.openDocumentExternally
 import com.codewithrish.pdfreader.ui.util.printPdf
 import com.codewithrish.pdfreader.ui.util.shareDocument
@@ -79,7 +84,6 @@ private enum class SheetContent { ACTIONS, PROTECT, RENAME, DETAILS, DELETE }
 internal fun DocumentActions(
     document: Document,
     onDismiss: () -> Unit,
-    onOpen: (() -> Unit)?,
     onBookmark: (Long, Boolean) -> Unit,
     onChanged: (Document?) -> Unit,
     onTool: ((PdfTool, Document) -> Unit)?,
@@ -181,6 +185,14 @@ internal fun DocumentActions(
                     }
                 }
 
+                val launchOneSend = LocalOneSendLauncher.current
+                FileAction(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.onesend_send_via), "Instant Wi-Fi · No internet", enabled = !busy) {
+                    val resolved = runCatching { context.documentUri(document) }.getOrNull()
+                    if (resolved != null) {
+                        dismiss()
+                        launchOneSend(listOf(resolved), false)
+                    }
+                }
                 if (isPdf) {
                     FileAction(
                         Icons.Default.Lock,
@@ -201,9 +213,6 @@ internal fun DocumentActions(
                 }
 
                 HorizontalDivider(Modifier.padding(vertical = 1.dp))
-                onOpen?.let { open ->
-                    FileAction(Icons.Outlined.Folder, "Open in reader", enabled = !busy) { dismiss(); open() }
-                }
                 FileAction(Icons.AutoMirrored.Outlined.OpenInNew, "Open in another app", enabled = !busy) {
                     runExternal { context.openDocumentExternally(document) }
                 }

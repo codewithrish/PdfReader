@@ -2,12 +2,23 @@
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.android) apply false
+    alias(libs.plugins.kotlin.multiplatform) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.crashlytics) apply false
     alias(libs.plugins.googleServices) apply false
     alias(libs.plugins.kotlin.parcelize) apply false
     alias(libs.plugins.firebase.app.distribution) apply false
+}
+
+allprojects {
+    plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
+        val hasNpmOnPath = (System.getenv("PATH") ?: "")
+            .split(File.pathSeparator)
+            .any { dir -> dir.isNotBlank() && File(dir, "npm").canExecute() }
+        project.the<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>().download = !hasNpmOnPath
+    }
 }
 
 tasks.register("createPackage") {

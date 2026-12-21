@@ -5,6 +5,13 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.net.Uri
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import com.codewithrish.pdfreader.ui.screen.home.DocumentType
+import com.codewithrish.pdfreader.ui.screen.home.type
+import com.codewithrish.pdfreader.ui.screen.document_viewer.navigateToViewDocument
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -41,6 +48,9 @@ import com.codewithrish.pdfreader.navigation.wrapper.NavigationReveal
 import com.codewithrish.pdfreader.ui.CwrApp
 import com.codewithrish.pdfreader.ui.screen.notes.notesScreen
 import com.codewithrish.pdfreader.ui.screen.notes.NotesRoute
+import com.codewithrish.pdfreader.ui.screen.onesend.LocalOneSendLauncher
+import com.codewithrish.pdfreader.ui.screen.onesend.OneSendNavRoute
+import com.codewithrish.pdfreader.ui.screen.onesend.oneSendDestination
 import com.codewithrish.pdfreader.ui.screen.notes.NOTE_REMINDER_EXTRA
 import com.codewithrish.pdfreader.ui.screen.reminders.OPEN_REMINDER_EXTRA
 import com.codewithrish.pdfreader.ui.screen.reminders.RemindersRoute
@@ -57,7 +67,12 @@ import com.codewithrish.pdfreader.ui.screen.gallery.privategallery.privateGaller
 import com.codewithrish.pdfreader.ui.screen.document_viewer.LocalPdfReadHandoff
 import com.codewithrish.pdfreader.ui.screen.document_viewer.PdfReadHandoff
 import com.codewithrish.pdfreader.ui.screen.selection.selectDocumentScreen
+import com.codewithrish.pdfreader.ui.screen.tools.editor.pdfEditorScreen
+import com.codewithrish.pdfreader.ui.screen.tools.zip.isZipFile
+import com.codewithrish.pdfreader.ui.screen.tools.zip.navigateToZipExtract
+import com.codewithrish.pdfreader.ui.screen.tools.zip.zipExtractScreen
 import com.codewithrish.pdfreader.ui.screen.tools.workbench.pdfToolScreen
+import com.codewithrish.pdfreader.ui.screen.workflows.workflowScreen
 import com.codewithrish.pdfreader.ui.screen.tools.workbench.navigateToPdfTool
 import com.codewithrish.pdfreader.ui.screen.tools.ToolType
 import com.codewithrish.pdfreader.ui.screen.tools.merge_pdf.mergePdfScreen
@@ -96,9 +111,56 @@ class MainActivity : ComponentActivity() {
 
     private var reminderNote by mutableStateOf<String?>(null)
     private var taskReminder by mutableStateOf<String?>(null)
+    private var incomingPdf by mutableStateOf<Uri?>(null)
+    private var incomingMultiple by mutableStateOf<List<Uri>>(emptyList())
+
+    @Suppress("DEPRECATION")
+    private fun inputFile(intent: Intent): Uri? = when (intent.action) {
+        Intent.ACTION_VIEW -> intent.data
+        Intent.ACTION_SEND -> intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        else -> null
+    }?.takeIf { it.scheme == "content" || it.scheme == "file" }
+
+    @Suppress("DEPRECATION")
+    private fun inputFiles(intent: Intent): List<Uri> {
+        if (intent.action != Intent.ACTION_SEND_MULTIPLE) return emptyList()
+        return intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+            .orEmpty()
+            .filter { it.scheme == "content" || it.scheme == "file" }
+    }
+
+    private fun readIncomingDocument(uri: Uri, intentMime: String?): Document {
+        var name = uri.lastPathSegment?.substringAfterLast('/')?.take(180).orEmpty().ifBlank { "File" }
+        var size = 0L
+        if (uri.scheme == "content") {
+            runCatching {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }
+                            ?.let(cursor::getString)?.take(180)?.ifBlank { name } ?: name
+                        size = cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 }
+                            ?.let(cursor::getLong)?.coerceAtLeast(0) ?: size
+                    }
+                }
+            }
+        }
+        val resolvedMime = runCatching { contentResolver.getType(uri) }.getOrNull()
+            ?.takeIf { it.isNotBlank() && it != "*/*" }
+            ?: intentMime?.takeIf { it.isNotBlank() && it != "*/*" && !it.endsWith("/*") }
+            ?: name.substringAfterLast('.', "").lowercase().takeIf { it.isNotEmpty() }
+                ?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+            ?: "application/octet-stream"
+        return Document(
+            id = -1, path = "", uri = uri.toString(), name = name, dateTime = 0,
+            mimeType = resolvedMime, size = size, bookmarked = false, isLocked = false,
+        )
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        incomingPdf = inputFile(intent)
+        incomingMultiple = inputFiles(intent)
         reminderNote = intent.getStringExtra(NOTE_REMINDER_EXTRA)
         taskReminder = intent.getStringExtra(OPEN_REMINDER_EXTRA)
     }
@@ -107,6 +169,8 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
+            incomingPdf = inputFile(intent)
+            incomingMultiple = inputFiles(intent)
             reminderNote = intent.getStringExtra(NOTE_REMINDER_EXTRA)
             taskReminder = intent.getStringExtra(OPEN_REMINDER_EXTRA)
         }
@@ -189,12 +253,59 @@ class MainActivity : ComponentActivity() {
                 LocalTimeZone provides currentTimeZone,
                 LocalAppLocale provides Locale(currentAppLanguage),
                 LocalPdfReadHandoff provides remember { PdfReadHandoff() },
+                LocalOneSendLauncher provides remember(rootNavController) {
+                    { uris: List<Uri>, receive: Boolean ->
+                        rootNavController.navigate(
+                            OneSendNavRoute(
+                                startOnReceive = receive,
+                                initialUris = uris.map(Uri::toString),
+                            ),
+                        ) { launchSingleTop = true }
+                    }
+                },
             ) {
                 PdfReaderTheme(
                     darkTheme = themeSettings.darkTheme,
                     androidTheme = themeSettings.androidTheme,
                     disableDynamicTheming = themeSettings.disableDynamicTheming,
                 ) {
+                    LaunchedEffect(incomingPdf) {
+                        incomingPdf?.let { uri ->
+                            try {
+                                val document = withContext(Dispatchers.IO) { readIncomingDocument(uri, intent?.type) }
+                                when {
+                                    isZipFile(document.mimeType, document.name) -> rootNavController.navigateToZipExtract(uri)
+                                    document.type == DocumentType.VIDEO -> rootNavController.navigateToVideo(document)
+                                    else -> rootNavController.navigateToViewDocument(document) { launchSingleTop = true }
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                NonFatal.report("incoming_file", error)
+                            } finally {
+                                if (incomingPdf == uri) incomingPdf = null
+                            }
+                        }
+                    }
+                    LaunchedEffect(incomingMultiple) {
+                        if (incomingMultiple.isNotEmpty()) {
+                            val uris = incomingMultiple
+                            incomingMultiple = emptyList()
+                            try {
+                                val docs = withContext(Dispatchers.IO) { uris.map { readIncomingDocument(it, intent?.type) } }
+                                when {
+                                    docs.all { it.type == DocumentType.IMAGE } -> rootNavController.navigateToPdfTool(PdfTool.IMAGE, uris)
+                                    docs.all { it.type == DocumentType.PDF } -> rootNavController.navigateToPdfTool(PdfTool.MERGE, uris)
+                                    docs.first().type == DocumentType.VIDEO -> rootNavController.navigateToVideo(docs.first())
+                                    else -> rootNavController.navigateToViewDocument(docs.first()) { launchSingleTop = true }
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                NonFatal.report("incoming_files", error)
+                            }
+                        }
+                    }
                     LaunchedEffect(reminderNote) {
                         reminderNote?.let { id ->
                             rootNavController.navigate(NotesRoute(id)) { launchSingleTop = true }
@@ -230,6 +341,7 @@ class MainActivity : ComponentActivity() {
                             )
                             notesScreen(onBack = { rootNavController.navigateUp() })
                             remindersScreen(onBack = { rootNavController.navigateUp() })
+                            oneSendDestination(onBack = { rootNavController.navigateUp() })
                             privateGalleryScreen(goBack = rootNavController::navigateUp)
                             videoScreen(goBack = rootNavController::navigateUp)
                             galleryScreen(
@@ -239,6 +351,12 @@ class MainActivity : ComponentActivity() {
                                 onCreatePdf = { sources -> rootNavController.navigateToPdfTool(PdfTool.IMAGE, sources) },
                             )
                             pdfToolScreen(goBack = rootNavController::navigateUp)
+                            pdfEditorScreen(
+                                onBack = rootNavController::navigateUp,
+                                onRunOcr = { uri -> rootNavController.navigateToPdfTool(PdfTool.OCR, uri) },
+                            )
+                            zipExtractScreen(onBack = rootNavController::navigateUp)
+                            workflowScreen(rootNavController)
                             // Tools Screen
                             splitPdfScreen(goBack = rootNavController::navigateUp)
                             mergePdfScreen(goBack = rootNavController::navigateUp)

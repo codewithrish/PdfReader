@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_no_text">इस PDF में पढ़ने योग्य अंग्रेज़ी या हिन्दी टेक्स्ट नहीं मिला।</string>
+    <string name="ocr_note_save">टेक्स्ट को नोट्स में सहेजें</string>
+    <string name="ocr_note_confirm">पहचाना गया टेक्स्ट नोट्स में सहेजें?</string>
+    <string name="ocr_note_confirm_body">इस PDF के खोजने योग्य टेक्स्ट से एक नोट बनाएँ।</string>
+    <string name="ocr_note_saved">टेक्स्ट नोट्स में सहेजा गया</string>
+    <string name="ocr_note_too_large">पहचाना गया टेक्स्ट एक नोट के लिए बहुत लंबा है। PDF को बाँटकर छोटी फ़ाइलों से नोट बनाएँ।</string>
+</resources>

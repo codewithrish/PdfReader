@@ -41,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
+import com.codewithrish.pdfreader.multiplatform.MobileDesignTokens
+
 @Immutable
 internal data class StudioPalette(
     val canvas: Color,
@@ -62,22 +64,16 @@ internal data class StudioPalette(
 @Composable
 internal fun studioPalette(): StudioPalette = studioColors(MaterialTheme.colorScheme.surface.luminance() < 0.42f)
 
-internal fun studioColors(dark: Boolean): StudioPalette =
-    if (dark) {
-        StudioPalette(
-            canvas = Color(0xFF101623), card = Color(0xFF1B2435), ink = Color(0xFFF0F4FE),
-            muted = Color(0xFFB4C0D6), line = Color(0xFF34435B), indigo = Color(0xFFB9B8FF),
-            violet = Color(0xFF363063), mint = Color(0xFF173C36), violetInk = Color(0xFFDAD5FF), mintInk = Color(0xFF98E7CD),
-            amber = Color(0xFF49301A), amberInk = Color(0xFFFFC48D), rose = Color(0xFF482937), roseInk = Color(0xFFFFB8CE),
-        )
-    } else {
-        StudioPalette(
-            canvas = Color(0xFFF4F6FC), card = Color.White, ink = Color(0xFF13213A),
-            muted = Color(0xFF51617B), line = Color(0xFFDDE5F3), indigo = Color(0xFF3C388F),
-            violet = Color(0xFFEDEAFE), mint = Color(0xFFDDF5EA), violetInk = Color(0xFF43328D), mintInk = Color(0xFF175545),
-            amber = Color(0xFFFFEACF), amberInk = Color(0xFF793B00), rose = Color(0xFFFFE7EF), roseInk = Color(0xFF892244),
-        )
-    }
+internal fun studioColors(dark: Boolean): StudioPalette {
+    val tokens = MobileDesignTokens.colors(dark)
+    return StudioPalette(
+        canvas = Color(tokens.canvas), card = Color(tokens.card), ink = Color(tokens.ink),
+        muted = Color(tokens.muted), line = Color(tokens.line), indigo = Color(tokens.indigo),
+        violet = Color(tokens.violet), mint = Color(tokens.mint), violetInk = Color(tokens.violetInk),
+        mintInk = Color(tokens.mintInk), amber = Color(tokens.amber), amberInk = Color(tokens.amberInk),
+        rose = Color(tokens.rose), roseInk = Color(tokens.roseInk),
+    )
+}
 
 internal fun studioGlassFill(palette: StudioPalette, color: Color = palette.card): Brush =
     Brush.verticalGradient(studioGlassStops(palette, color))
@@ -85,7 +81,7 @@ internal fun studioGlassFill(palette: StudioPalette, color: Color = palette.card
 internal fun studioGlassStops(palette: StudioPalette, color: Color = palette.card): List<Color> {
     val light = palette.canvas.luminance() >= .42f
     return listOf(
-        lerp(color, Color.White, if (light) .78f else .09f),
+        lerp(color, Color.White, if (light) .78f else .035f),
         color,
         lerp(color, palette.violet, if (light) .38f else .20f),
     )
@@ -99,7 +95,8 @@ internal fun studioBackdrop(
     startY: Float = 0f,
     endY: Float = Float.POSITIVE_INFINITY,
 ): Brush = Brush.verticalGradient(
-    listOf(lerp(palette.canvas, palette.violet, .35f), palette.canvas, lerp(palette.canvas, palette.mint, .24f)),
+    if (palette.canvas.luminance() < .42f) listOf(palette.canvas, palette.card)
+    else listOf(lerp(palette.canvas, palette.violet, .35f), palette.canvas, lerp(palette.canvas, palette.mint, .24f)),
     startY = startY,
     endY = endY,
 )
@@ -107,12 +104,12 @@ internal fun studioBackdrop(
 internal fun Modifier.studioGlass(palette: StudioPalette, shape: Shape, color: Color = palette.card): Modifier =
     clip(shape).background(studioGlassFill(palette, color)).border(1.dp, studioGlassRim(palette), shape)
 
-internal val StudioCardShape = RoundedCornerShape(24.dp)
-internal val StudioControlShape = RoundedCornerShape(15.dp)
+internal val StudioCardShape = RoundedCornerShape(MobileDesignTokens.cardRadius.dp)
+internal val StudioControlShape = RoundedCornerShape(MobileDesignTokens.buttonRadius.dp)
 internal val StudioHeroStart = Color(0xFF172B59)
 internal val StudioHeroEnd = Color(0xFF42378E)
-internal val StudioPrimary = Color(0xFFFFB866)
-internal val StudioOnPrimary = Color(0xFF3B240E)
+internal val StudioPrimary = Color(MobileDesignTokens.accent)
+internal val StudioOnPrimary = Color(MobileDesignTokens.onAccent)
 
 @Composable
 internal fun StudioButton(
@@ -234,8 +231,7 @@ internal fun StudioPanel(modifier: Modifier = Modifier, content: @Composable () 
 @Composable
 internal fun StudioFilter(selected: Boolean, onClick: () -> Unit, label: String, accent: Color) {
     val palette = studioPalette()
-    val background by animateColorAsState(if (selected) accent else palette.card, label = "Filter fill")
-    val foreground by animateColorAsState(if (selected) StudioOnPrimary else palette.ink, label = "Filter text")
+    val background by animateColorAsState(if (selected) lerp(palette.card, accent, .22f) else palette.card, label = "Filter fill")
     Box(
         Modifier.heightIn(min = 48.dp).clip(StudioControlShape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
@@ -244,6 +240,6 @@ internal fun StudioFilter(selected: Boolean, onClick: () -> Unit, label: String,
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = foreground, style = MaterialTheme.typography.labelLarge)
+        Text(label, color = palette.ink, style = MaterialTheme.typography.labelLarge)
     }
 }

@@ -133,6 +133,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.androidx.core.ktx)
@@ -249,6 +250,9 @@ dependencies {
     // Pdf Box
     implementation(libs.pdfbox.android)
     implementation(libs.mlkit.ocr)
+    implementation(libs.mlkit.devanagari)
+    implementation(libs.mlkit.scanner)
+    implementation(libs.mlkit.code.scanner)
     implementation(libs.mlkit.translate)
     implementation(libs.jexcelapi)
     implementation(libs.poi.scratchpad)

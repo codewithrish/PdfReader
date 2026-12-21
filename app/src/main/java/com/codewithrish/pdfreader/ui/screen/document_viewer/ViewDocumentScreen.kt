@@ -5,6 +5,21 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.stringResource
+import com.codewithrish.pdfreader.R
+import com.codewithrish.pdfreader.core.analytics.NonFatal
+import com.codewithrish.pdfreader.core.pdf.PdfToolProcessor
+import com.codewithrish.pdfreader.ui.screen.tools.toolTitle
+import com.codewithrish.pdfreader.ui.util.shareDocument
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.activity.compose.LocalActivity
@@ -73,6 +88,7 @@ import com.codewithrish.pdfreader.ui.screen.document_viewer.viewer.pdf.PdfPageRe
 import com.codewithrish.pdfreader.ui.screen.document_viewer.viewer.pdf.PdfViewerPdfium
 import com.codewithrish.pdfreader.ui.screen.home.DocumentActions
 import com.codewithrish.pdfreader.ui.screen.home.DocumentActionsViewModel
+import com.codewithrish.pdfreader.ui.screen.onesend.LocalOneSendLauncher
 import com.codewithrish.pdfreader.ui.util.documentUri
 import com.shockwave.pdfium.PdfPasswordException
 import kotlinx.coroutines.launch
@@ -101,6 +117,13 @@ internal fun ViewDocumentScreen(
             else -> ReaderStatus.OPENING
         })
     }
+    var openedPassword by remember(uri) { mutableStateOf("") }
+    var searchVisible by rememberSaveable { mutableStateOf(false) }
+    var toolsVisible by rememberSaveable { mutableStateOf(false) }
+    var searchTerm by rememberSaveable { mutableStateOf("") }
+    var finding by remember { mutableStateOf(false) }
+    val noMatchText = stringResource(R.string.viewer_no_matches)
+    val searchFailedText = stringResource(R.string.viewer_search_failed)
     var rejected by remember(uri) { mutableStateOf(false) }
     var attempt by remember(uri) { mutableIntStateOf(0) }
     var pageCount by remember(uri) { mutableIntStateOf(0) }
@@ -169,11 +192,29 @@ internal fun ViewDocumentScreen(
                 },
                 actions = {
                     if (status == ReaderStatus.READY) {
-                        IconButton(onClick = { fullScreen = true }) {
-                            Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen")
+                        IconButton(onClick = { searchVisible = true }) {
+                            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.viewer_search))
+                        }
+                        if (document.id >= 0) IconButton(onClick = {
+                            actions.bookmark(document.id, !document.bookmarked)
+                            document = document.copy(bookmarked = !document.bookmarked)
+                        }) {
+                            Icon(if (document.bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                contentDescription = stringResource(R.string.viewer_bookmark))
+                        }
+                        IconButton(onClick = {
+                            try { context.shareDocument(document) }
+                            catch (error: Exception) {
+                                NonFatal.report("pdf_reader_share", error)
+                            }
+                        }) {
+                            Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.viewer_share))
+                        }
+                        IconButton(onClick = { toolsVisible = true }) {
+                            Icon(Icons.Outlined.GridView, contentDescription = stringResource(R.string.feature_tools))
                         }
                     }
-                    IconButton(onClick = { menuVisible = true }) {
+                    if (document.id >= 0) IconButton(onClick = { menuVisible = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "PDF options")
                     }
                 },
@@ -192,6 +233,7 @@ internal fun ViewDocumentScreen(
                         if (attempt == currentAttempt) {
                             pageCount = count
                             status = if (count == 0) ReaderStatus.ERROR else ReaderStatus.READY
+                            openedPassword = submittedPassword
                             submittedPassword = ""
                             if (page > 0) requestPage(page)
                         }
@@ -203,7 +245,7 @@ internal fun ViewDocumentScreen(
                                 rejected = submittedPassword.isNotEmpty()
                                 if (!document.isLocked) {
                                     document = document.copy(isLocked = true)
-                                    actions.markPasswordProtected(document.id)
+                                    if (document.id >= 0) actions.markPasswordProtected(document.id)
                                 }
                                 status = ReaderStatus.PASSWORD
                             } else {
@@ -312,11 +354,69 @@ internal fun ViewDocumentScreen(
             dismissButton = { TextButton(onClick = { jumpVisible = false }) { Text("Cancel") } },
         )
     }
+    if (searchVisible) {
+        AlertDialog(
+            onDismissRequest = { if (!finding) searchVisible = false },
+            title = { Text(stringResource(R.string.viewer_search)) },
+            text = {
+                OutlinedTextField(
+                    value = searchTerm, onValueChange = { searchTerm = it.take(200) },
+                    label = { Text(stringResource(R.string.viewer_search)) },
+                    singleLine = true, enabled = !finding,
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = searchTerm.isNotBlank() && !finding, onClick = {
+                    val input = uri ?: return@TextButton
+                    val term = searchTerm.trim()
+                    finding = true
+                    scope.launch {
+                        try {
+                            val match = PdfToolProcessor(context).findPage(input, openedPassword, term, page)
+                            searchVisible = false
+                            if (match != null) requestPage(match) else snackbar.showSnackbar(noMatchText)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            NonFatal.report("pdf_reader_search", error)
+                            searchVisible = false
+                            snackbar.showSnackbar(searchFailedText)
+                        } finally { finding = false }
+                    }
+                }) { Text(stringResource(R.string.viewer_search)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !finding, onClick = { searchVisible = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
+    if (toolsVisible) {
+        ModalBottomSheet(onDismissRequest = { toolsVisible = false }) {
+            val launchOneSend = LocalOneSendLauncher.current
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Text(stringResource(R.string.feature_tools), style = MaterialTheme.typography.titleLarge)
+                if (uri != null) {
+                    TextButton(onClick = { toolsVisible = false; launchOneSend(listOf(uri), false) }) {
+                        Text(stringResource(R.string.onesend_send_via))
+                    }
+                }
+                listOf(PdfTool.COMPRESS, PdfTool.SIGN, PdfTool.FORM, PdfTool.SPLIT,
+                    PdfTool.EXTRACT, PdfTool.PROTECT, PdfTool.SUMMARY, PdfTool.TRANSLATE).forEach { tool ->
+                    TextButton(onClick = { toolsVisible = false; onTool(tool, document) }) { Text(toolTitle(tool)) }
+                }
+                TextButton(onClick = { toolsVisible = false; fullScreen = true }) {
+                    Icon(Icons.Outlined.Fullscreen, null)
+                    Text(stringResource(R.string.viewer_fullscreen))
+                }
+            }
+        }
+    }
     if (menuVisible) {
         DocumentActions(
             document = document,
             onDismiss = { menuVisible = false },
-            onOpen = { menuVisible = false },
             onBookmark = { id, bookmarked ->
                 actions.bookmark(id, bookmarked)
                 document = document.copy(bookmarked = bookmarked)

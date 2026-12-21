@@ -22,10 +22,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.codewithrish.pdfreader.R
 import coil3.compose.SubcomposeAsyncImage
 import com.codewithrish.pdfreader.core.analytics.NonFatal
 import com.codewithrish.pdfreader.core.model.home.Document
@@ -58,24 +60,24 @@ internal fun OutputArchivePreview(archive: File, slides: Boolean = false, onClos
     Dialog(onDismissRequest = { if (folder.isNotEmpty() && !slides) folder = parentFolder(folder) else onClose() }) {
         Surface(shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (slides) "Slide preview" else "ZIP contents", style = MaterialTheme.typography.titleLarge)
+                Text(if (slides) stringResource(R.string.workbench_slide_title) else stringResource(R.string.workbench_zip_title), style = MaterialTheme.typography.titleLarge)
                 if (folder.isNotEmpty() && !slides) {
                     Text(folder.trimEnd('/'), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = { folder = parentFolder(folder) }) { Text("Up one folder") }
+                    TextButton(onClick = { folder = parentFolder(folder) }) { Text(stringResource(R.string.workbench_up_folder)) }
                 }
                 val result = paths
                 when {
                     result == null -> CircularProgressIndicator()
-                    result.isFailure -> Text("This output could not be opened.")
+                    result.isFailure -> Text(stringResource(R.string.workbench_output_failed))
                     else -> {
                         val entries = if (slides) result.getOrThrow().distinct().map { ArchiveItem(it, false) }
                         else archiveFolderContents(result.getOrThrow(), folder)
-                        if (entries.isEmpty()) Text("This folder is empty.")
+                        if (entries.isEmpty()) Text(stringResource(R.string.workbench_empty_folder))
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                             items(entries, key = ArchiveItem::path) { entry ->
                                 val name = entry.path.trimEnd('/').substringAfterLast('/')
                                 Text(
-                                    if (slides) "Slide ${name.substringAfter("page").substringBefore('.')}"
+                                    if (slides) stringResource(R.string.workbench_slide_number, name.substringAfter("page").substringBefore('.'))
                                     else if (entry.folder) "$name /" else name,
                                     modifier = Modifier.fillMaxWidth().clickable {
                                         if (entry.folder) folder = entry.path else selected = entry.path
@@ -87,7 +89,7 @@ internal fun OutputArchivePreview(archive: File, slides: Boolean = false, onClos
                         }
                     }
                 }
-                TextButton(onClick = onClose) { Text("Close preview") }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.workbench_close_preview)) }
             }
         }
     }
@@ -154,17 +156,17 @@ private fun ArchiveEntryPreview(archive: File, path: String, onClose: () -> Unit
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium)
                     when {
-                        !supported -> Text("A preview is unavailable for this file type.")
-                        result?.isFailure == true -> Text("This file could not be opened.")
+                        !supported -> Text(stringResource(R.string.workbench_file_no_preview))
+                        result?.isFailure == true -> Text(stringResource(R.string.workbench_file_open_failed))
                         file == null -> CircularProgressIndicator()
                         else -> SubcomposeAsyncImage(
                             model = file,
                             contentDescription = name,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
-                            error = { Text("This image could not be displayed.") },
+                            error = { Text(stringResource(R.string.workbench_image_failed)) },
                         )
                     }
-                    TextButton(onClick = onClose) { Text("Back to contents") }
+                    TextButton(onClick = onClose) { Text(stringResource(R.string.workbench_archive_back)) }
                 }
             }
         }

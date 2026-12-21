@@ -19,6 +19,9 @@ fun NavController.navigateToTools(navOptions: NavOptions) =
 
 fun NavGraphBuilder.toolsSection(
     onToolClick: (PdfTool) -> Unit,
+    onOneSend: () -> Unit,
+    onEditPdf: () -> Unit = {},
+    onExtractZip: () -> Unit = {},
 ) {
     navigation<ToolsGraph>(startDestination = ToolsRoute) {
         dashboardComposable<ToolsRoute>() {
@@ -30,6 +33,9 @@ fun NavGraphBuilder.toolsSection(
                 state = toolsUiState,
                 onEvent = toolsUiEvent,
                 onToolClick = onToolClick,
+                onOneSend = onOneSend,
+                onEditPdf = onEditPdf,
+                onExtractZip = onExtractZip,
             )
         }
     }

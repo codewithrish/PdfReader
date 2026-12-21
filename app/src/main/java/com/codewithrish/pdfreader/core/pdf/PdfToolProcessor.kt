@@ -59,6 +59,7 @@ internal class PdfToolProcessor(private val context: Context) {
         options: PdfToolOptions,
         output: File,
         mergePasswords: Map<Uri, String> = emptyMap(),
+        searchableScan: Boolean = false,
     ): Unit =
         withContext(Dispatchers.IO) {
             require(inputs.size in tool.minimumFiles..tool.maximumFiles) {
@@ -66,7 +67,16 @@ internal class PdfToolProcessor(private val context: Context) {
             }
             when (tool) {
                 PdfTool.MERGE -> merge(inputs, output, mergePasswords)
-                PdfTool.IMAGE, PdfTool.SCAN -> imagesToPdf(inputs, output)
+                PdfTool.IMAGE -> imagesToPdf(inputs, output)
+                PdfTool.SCAN -> if (searchableScan) {
+                    val scan = File.createTempFile("scan-pages-", ".pdf", output.parentFile)
+                    try {
+                        imagesToPdf(inputs, scan)
+                        PDDocument.load(scan).use { makeSearchable(context, it, output, requireText = false) }
+                    } finally {
+                        scan.delete()
+                    }
+                } else imagesToPdf(inputs, output)
                 PdfTool.TEXT -> open(inputs.single()).use {
                     writeTextPdf(it.readLimitedText(), output)
                 }
@@ -83,10 +93,10 @@ internal class PdfToolProcessor(private val context: Context) {
                     require(pdf.numberOfPages > 0) { "The PDF contains no pages." }
                     if (tool == PdfTool.UNLOCK) {
                         require(pdf.isEncrypted) { "This PDF has no password protection." }
-                        require(pdf.currentAccessPermission.isOwnerPermission) { "Enter the PDF owner password." }
+                        require(pdf.currentAccessPermission.isOwnerPermission) { "Enter the PDF password to unlock it." }
                     } else if (pdf.isEncrypted) {
                         require(pdf.currentAccessPermission.isOwnerPermission) {
-                            "Enter the PDF owner password to create a copy."
+                            "Enter the PDF password to create an unlocked copy."
                         }
                     }
                     if (pdf.isEncrypted) pdf.isAllSecurityToBeRemoved = true
@@ -102,8 +112,50 @@ internal class PdfToolProcessor(private val context: Context) {
             }
         }
 
+    suspend fun compressToTarget(uri: Uri, password: String, targetKb: Int, output: File) =
+        withContext(Dispatchers.IO) {
+            require(targetKb in 1..100_000)
+            val targetBytes = targetKb * 1000L
+            val original = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
+            if (original in 1..targetBytes) {
+                load(uri, password).use { pdf ->
+                    require(pdf.numberOfPages > 0) { "The PDF contains no pages." }
+                }
+                open(uri).use { input -> output.outputStream().use { input.copyTo(it) } }
+                if (output.length() in 1..targetBytes) return@withContext
+            }
+            for ((quality, pixels, grayscale) in listOf(
+                Triple(0.75f, 1800, false),
+                Triple(0.58f, 1350, false),
+                Triple(0.47f, 1000, false),
+                Triple(0.36f, 720, false),
+                Triple(0.30f, 720, true),
+            )) {
+                currentCoroutineContext().ensureActive()
+                load(uri, password).use { pdf ->
+                    require(pdf.numberOfPages > 0) { "The PDF contains no pages." }
+                    require(!pdf.isEncrypted) { "Choose an unprotected PDF to shrink its images." }
+                    val visited = mutableSetOf<Any>()
+                    for (page in pdf.pages) {
+                        currentCoroutineContext().ensureActive()
+                        compressImages(pdf, page.resources, visited, quality, pixels, grayscale)
+                    }
+                    pdf.save(output)
+                }
+                if (output.length() in 1..targetBytes) return@withContext
+            }
+            throw IllegalArgumentException(context.getString(R.string.tools_target_miss, targetKb))
+        }
+
     private suspend fun processPdf(tool: PdfTool, pdf: PDDocument, options: PdfToolOptions, output: File) {
-        val pages = if (tool.usesPages) {
+        val visualPages = if (tool == PdfTool.ORGANIZE) options.pageOrganization?.outputPages else null
+        val pages = if (visualPages != null) {
+            require(visualPages.isNotEmpty() && visualPages.all {
+                it.sourceIndex in 0 until pdf.numberOfPages &&
+                    it.rotationDegrees in 0..270 && it.rotationDegrees % 90 == 0
+            }) { context.getString(R.string.organize_pick_valid_pages) }
+            visualPages.map(PdfPageEdit::sourceIndex)
+        } else if (tool.usesPages) {
             require(!tool.requiresPages || options.pages.isNotBlank()) { "Enter the page numbers first." }
             parsePages(options.pages, pdf.numberOfPages, allowDuplicates = tool == PdfTool.ORGANIZE)
         } else emptyList()
@@ -127,9 +179,11 @@ internal class PdfToolProcessor(private val context: Context) {
                 }
             }
             PdfTool.EXTRACT, PdfTool.ORGANIZE -> newDocument().use { result ->
-                for (index in pages) {
+                for ((position, index) in pages.withIndex()) {
                     currentCoroutineContext().ensureActive()
-                    importPage(result, pdf.getPage(index))
+                    val page = importPage(result, pdf.getPage(index))
+                    val extraRotation = visualPages?.get(position)?.rotationDegrees ?: 0
+                    if (extraRotation != 0) page.rotation = (page.rotation + extraRotation) % 360
                 }
                 result.save(output)
             }
@@ -146,20 +200,26 @@ internal class PdfToolProcessor(private val context: Context) {
                 pdf.save(output)
             }
             PdfTool.NUMBER, PdfTool.WATERMARK, PdfTool.ADD_TEXT, PdfTool.SIGN -> {
-                if (tool.acceptsText) {
+                val hasDrawnSignature = tool == PdfTool.SIGN && !options.signatureImagePath.isNullOrBlank()
+                if (tool.acceptsText && !hasDrawnSignature) {
                     require(options.text.isNotBlank() && options.text.length <= 200 && '\n' !in options.text) {
                         "Enter a single line of up to 200 characters."
                     }
                 }
                 pages.forEach { index ->
                     currentCoroutineContext().ensureActive()
-                    stamp(
-                        pdf, pdf.getPage(index),
-                        if (tool == PdfTool.NUMBER) "${index + 1}" else options.text,
-                        if (tool == PdfTool.WATERMARK) StampPosition.CENTER else options.position,
-                        watermark = tool == PdfTool.WATERMARK,
-                        signature = tool == PdfTool.SIGN,
-                    )
+                    val page = pdf.getPage(index)
+                    when {
+                        tool == PdfTool.WATERMARK -> stampWatermark(pdf, page, options)
+                        hasDrawnSignature -> stampSignatureImage(pdf, page, options.signatureImagePath!!, options.position)
+                        else -> stamp(
+                            pdf, page,
+                            if (tool == PdfTool.NUMBER) "${index + 1}" else options.text,
+                            options.position,
+                            watermark = false,
+                            signature = tool == PdfTool.SIGN,
+                        )
+                    }
                 }
                 pdf.save(output)
             }
@@ -207,7 +267,7 @@ internal class PdfToolProcessor(private val context: Context) {
                 pdf.save(output)
             }
             PdfTool.UNLOCK, PdfTool.REPAIR -> pdf.save(output)
-            PdfTool.OCR -> makeSearchable(pdf, output)
+            PdfTool.OCR -> makeSearchable(context, pdf, output)
             PdfTool.SUMMARY -> output.writeText(summarize(extractTextPages(pdf).joinToString("\n")))
             PdfTool.TRANSLATE -> writeTextPdf(
                 translatePages(extractTextPages(pdf), options.sourceLanguage, options.targetLanguage),
@@ -227,6 +287,24 @@ internal class PdfToolProcessor(private val context: Context) {
                 exportText(tool, pdf, output)
             PdfTool.PPTX -> writePowerPoint(pdf, output)
             else -> error("This tool does not accept PDF input.")
+        }
+    }
+
+    suspend fun findPage(uri: Uri, password: String, term: String, start: Int): Int? = withContext(Dispatchers.IO) {
+        val query = normalizePdfSearchText(term)
+        if (query.isBlank()) return@withContext null
+        load(uri, password).use { document ->
+            val stripper = PDFTextStripper().apply { sortByPosition = true }
+            for (offset in 0 until document.numberOfPages) {
+                currentCoroutineContext().ensureActive()
+                val target = (start + offset) % document.numberOfPages
+                stripper.startPage = target + 1
+                stripper.endPage = target + 1
+                if (normalizePdfSearchText(stripper.getText(document)).contains(query, ignoreCase = true)) {
+                    return@withContext target
+                }
+            }
+            null
         }
     }
 
@@ -404,12 +482,13 @@ internal class PdfToolProcessor(private val context: Context) {
         }
     }
 
-    suspend fun preview(uri: Uri, password: String, index: Int): Bitmap = withContext(Dispatchers.IO) {
+    suspend fun preview(uri: Uri, password: String, index: Int, maxSidePx: Float = 760f): Bitmap = withContext(Dispatchers.IO) {
         load(uri, password).use { pdf ->
             require(index in 0 until pdf.numberOfPages) { "That page does not exist." }
             val box = pdf.getPage(index).cropBox
             require(box.width > 0 && box.height > 0) { "This page cannot be displayed." }
-            PDFRenderer(pdf).renderImage(index, min(1f, 760f / max(box.width, box.height)))
+            PDFRenderer(pdf).apply { isSubsamplingAllowed = maxSidePx < 760f }
+                .renderImage(index, min(1f, maxSidePx / max(box.width, box.height)))
         }
     }
 
@@ -547,30 +626,13 @@ internal class MergeInputException(
 
 internal data class PdfInspection(val pageCount: Int, val fields: List<String>, val encrypted: Boolean)
 
-internal fun parsePages(text: String, pageCount: Int, allowDuplicates: Boolean = false): List<Int> {
-    if (text.isBlank()) return (0 until pageCount).toList()
-    val result = ArrayList<Int>()
-    for (part in text.split(',')) {
-        val segment = part.trim().split('-')
-        val start = segment.first().trim().toIntOrNull()
-        val end = segment.last().trim().toIntOrNull()
-        require(segment.size <= 2 && start != null && end != null && start in 1..pageCount && end in 1..pageCount) {
-            "Use page numbers from 1 to $pageCount, such as 1, 3-5."
-        }
-        val range = if (start <= end) start..end else start downTo end
-        require(result.size + range.count() <= 20_000) { "The page selection is too large." }
-        range.forEach { result.add(it - 1) }
-    }
-    return if (allowDuplicates) result else result.distinct()
-}
-
 private fun parseFourNumbers(text: String): List<Float> {
     val values = text.split(',').map { it.trim().toFloatOrNull() }
     require(values.size == 4 && values.all { it != null && it.isFinite() }) { "Enter four numbers separated by commas." }
     return values.filterNotNull()
 }
 
-private fun importPage(destination: PDDocument, source: PDPage) {
+private fun importPage(destination: PDDocument, source: PDPage): PDPage =
     destination.importPage(source).apply {
         resources = source.resources
         // Page backlinks and internal destinations can otherwise copy omitted pages into the result.
@@ -585,7 +647,6 @@ private fun importPage(destination: PDDocument, source: PDPage) {
             PDAnnotation.createAnnotation(dictionary)
         }
     }
-}
 
 internal fun renderPage(renderer: PDFRenderer, pdf: PDDocument, index: Int): Bitmap {
     val page = pdf.getPage(index).cropBox
@@ -642,25 +703,186 @@ private fun stamp(
         PDPageContentStream(pdf, page, AppendMode.APPEND, true, true).use { stream ->
             stream.transform(pageDisplayTransform(page))
             stream.drawImage(LosslessFactory.createFromImage(pdf, bitmap), x, y, width, actualHeight)
+            if (signature) {
+                val encodable = runCatching {
+                    val font = PDType1Font.HELVETICA
+                    val fontSize = (actualHeight * 0.55f).coerceAtLeast(1f)
+                    val glyphWidth = font.getStringWidth(text) * fontSize / 1000f
+                    if (glyphWidth > 0f) Triple(font, fontSize, glyphWidth) else null
+                }.getOrNull()
+                if (encodable != null) {
+                    val (font, fontSize, glyphWidth) = encodable
+                    stream.beginText()
+                    stream.setRenderingMode(com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode.NEITHER)
+                    stream.setFont(font, fontSize)
+                    stream.setHorizontalScaling((100f * width / glyphWidth).coerceIn(10f, 1000f))
+                    stream.newLineAtOffset(x, y + actualHeight * 0.25f)
+                    stream.showText(text)
+                    stream.endText()
+                }
+            }
         }
     } finally {
         bitmap.recycle()
     }
 }
 
-private fun compressImages(pdf: PDDocument, resources: PDResources?, visited: MutableSet<Any>) {
+private fun stampWatermark(pdf: PDDocument, page: PDPage, options: PdfToolOptions) {
+    val text = options.text.trim()
+    require(text.isNotEmpty()) { "Enter watermark text." }
+    val alpha = (options.watermarkOpacity.coerceIn(0.08f, 0.90f) * 255).toInt()
+    val base = options.watermarkColorArgb
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
+        textSize = options.watermarkSize.coerceIn(16, 120).toFloat() * 1.4f
+        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+    }
+    val box = page.cropBox
+    val rotated = page.rotation % 180 != 0
+    val visibleWidth = if (rotated) box.height else box.width
+    val visibleHeight = if (rotated) box.width else box.height
+
+    val scale = 2f
+    val bmpW = (visibleWidth * scale).toInt().coerceIn(200, 1800)
+    val bmpH = (visibleHeight * scale).toInt().coerceIn(200, 2200)
+    val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+    try {
+        val canvas = Canvas(bitmap)
+        val textW = paint.measureText(text).coerceAtLeast(10f)
+        paint.textSize *= (scale / 1.4f)
+        val scaledTextW = paint.measureText(text).coerceAtLeast(10f)
+        val angle = options.watermarkAngle.toFloat()
+        when (options.watermarkStyle) {
+            WatermarkStyle.DIAGONAL -> {
+                canvas.save()
+                canvas.translate(bmpW / 2f, bmpH / 2f)
+                canvas.rotate(angle)
+                canvas.drawText(text, -scaledTextW / 2f, paint.textSize / 3f, paint)
+                canvas.restore()
+            }
+            WatermarkStyle.CENTER -> {
+                canvas.save()
+                canvas.translate(bmpW / 2f, bmpH / 2f)
+                canvas.rotate(angle)
+                canvas.drawText(text, -scaledTextW / 2f, paint.textSize / 3f, paint)
+                canvas.restore()
+            }
+            WatermarkStyle.TILED -> {
+                val stepX = max(scaledTextW * 1.45f, bmpW / 3f)
+                val stepY = max(paint.textSize * 3.4f, bmpH / 5f)
+                var y = -stepY
+                while (y < bmpH + stepY) {
+                    var x = -stepX
+                    while (x < bmpW + stepX) {
+                        canvas.save()
+                        canvas.translate(x, y)
+                        canvas.rotate(angle)
+                        canvas.drawText(text, -scaledTextW / 2f, 0f, paint)
+                        canvas.restore()
+                        x += stepX
+                    }
+                    y += stepY
+                }
+            }
+            WatermarkStyle.TOP_BANNER -> {
+                canvas.save()
+                canvas.translate(bmpW / 2f, bmpH * 0.12f)
+                canvas.rotate(angle)
+                val metrics = paint.fontMetrics
+                canvas.drawText(text, -scaledTextW / 2f, -(metrics.ascent + metrics.descent) / 2f, paint)
+                canvas.restore()
+            }
+            WatermarkStyle.BOTTOM_STAMP -> {
+                canvas.save()
+                canvas.translate(bmpW / 2f, bmpH * 0.88f)
+                canvas.rotate(angle)
+                val metrics = paint.fontMetrics
+                canvas.drawText(text, -scaledTextW / 2f, -(metrics.ascent + metrics.descent) / 2f, paint)
+                canvas.restore()
+            }
+        }
+        // Keep textW used for readability
+        if (textW > 0f) {
+            PDPageContentStream(pdf, page, AppendMode.APPEND, true, true).use { stream ->
+                stream.transform(pageDisplayTransform(page))
+                stream.drawImage(LosslessFactory.createFromImage(pdf, bitmap), 0f, 0f, visibleWidth, visibleHeight)
+            }
+        }
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+private fun stampSignatureImage(
+    pdf: PDDocument,
+    page: PDPage,
+    imagePath: String,
+    position: StampPosition,
+) {
+    val file = File(imagePath)
+    require(file.isFile) { "Saved signature file is unavailable. Draw and save it again." }
+    val bitmap = requireNotNull(BitmapFactory.decodeFile(file.absolutePath)) { "Could not read saved signature." }
+    try {
+        val box = page.cropBox
+        val rotated = page.rotation % 180 != 0
+        val visibleWidth = if (rotated) box.height else box.width
+        val visibleHeight = if (rotated) box.width else box.height
+        val margin = min(22f, min(visibleWidth, visibleHeight) / 8f)
+        val targetW = min(180f, visibleWidth * 0.38f)
+        val aspect = bitmap.height.toFloat() / bitmap.width.coerceAtLeast(1)
+        val targetH = (targetW * aspect).coerceIn(28f, visibleHeight * 0.2f)
+        val x = when (position) {
+            StampPosition.TOP_LEFT, StampPosition.BOTTOM_LEFT -> margin
+            StampPosition.TOP_RIGHT, StampPosition.BOTTOM_RIGHT -> visibleWidth - margin - targetW
+            else -> (visibleWidth - targetW) / 2f
+        }
+        val y = when (position) {
+            StampPosition.TOP_LEFT, StampPosition.TOP_CENTER, StampPosition.TOP_RIGHT -> visibleHeight - margin - targetH
+            StampPosition.CENTER -> (visibleHeight - targetH) / 2f
+            else -> margin
+        }
+        PDPageContentStream(pdf, page, AppendMode.APPEND, true, true).use { stream ->
+            stream.transform(pageDisplayTransform(page))
+            stream.drawImage(LosslessFactory.createFromImage(pdf, bitmap), x, y, targetW, targetH)
+        }
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+private fun compressImages(
+    pdf: PDDocument,
+    resources: PDResources?,
+    visited: MutableSet<Any>,
+    quality: Float = .68f,
+    maxPixels: Int = Int.MAX_VALUE,
+    grayscale: Boolean = false,
+) {
     if (resources == null || !visited.add(resources.cosObject)) return
     for (name in resources.xObjectNames.toList()) {
         when (val image = resources.getXObject(name)) {
-            is PDFormXObject -> compressImages(pdf, image.resources, visited)
+            is PDFormXObject -> compressImages(pdf, image.resources, visited, quality, maxPixels, grayscale)
             is PDImageXObject -> {
                 if (image.isStencil || image.colorKeyMask != null || image.mask != null || image.softMask != null) continue
                 if (image.width.toLong() * image.height !in 250_000L..12_000_000L) continue
                 val bitmap = image.image ?: continue
-                val opaque = bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: continue
+                val longest = max(bitmap.width, bitmap.height)
+                val scaled = if (longest > maxPixels) {
+                    val scale = maxPixels.toDouble() / longest
+                    Bitmap.createScaledBitmap(bitmap, max(1, (bitmap.width * scale).toInt()), max(1, (bitmap.height * scale).toInt()), true)
+                } else bitmap.copy(Bitmap.Config.ARGB_8888, grayscale) ?: continue
+                val opaque = if (grayscale) {
+                    val gray = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
+                    val paint = android.graphics.Paint().apply {
+                        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+                    }
+                    android.graphics.Canvas(gray).drawBitmap(scaled, 0f, 0f, paint)
+                    scaled.recycle()
+                    gray
+                } else scaled
                 val candidate = try {
                     opaque.setHasAlpha(false)
-                    JPEGFactory.createFromImage(pdf, opaque, 0.68f)
+                    JPEGFactory.createFromImage(pdf, opaque, quality)
                 } finally {
                     opaque.recycle()
                 }

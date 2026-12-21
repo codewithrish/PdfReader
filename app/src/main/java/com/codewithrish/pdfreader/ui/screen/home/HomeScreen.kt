@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.codewithrish.pdfreader.core.model.home.Document
 import com.codewithrish.pdfreader.core.pdf.PdfTool
 import com.codewithrish.pdfreader.ui.components.DocumentSearchTopBar
+import com.codewithrish.pdfreader.ui.screen.tools.MobileFormSheet
 
 
 /**
@@ -40,11 +42,17 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onTool: ((PdfTool, Document) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
+    recentIds: List<Long> = emptyList(),
     onResumeLibrary: () -> Unit = { onEvent(HomeUiEvent.OnDocumentsLoadInDb) },
 ) {
     TrackScreenViewEvent("library")
     val lifecycleOwner = LocalLifecycleOwner.current
     var searchQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var showFormPack by rememberSaveable { mutableStateOf(false) }
+    val libraryFiles = remember(state.documents) {
+        state.documents.filterNot { it.type == DocumentType.IMAGE || it.type == DocumentType.VIDEO }
+    }
+    if (showFormPack) MobileFormSheet(resize = false, onDismiss = { showFormPack = false })
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -82,7 +90,9 @@ fun HomeScreen(
         },
         content = { paddingValues ->
             DocumentLibrary(
-                documents = state.documents,
+                documents = libraryFiles,
+                recentIds = recentIds,
+                onFormPack = { showFormPack = true },
                 query = searchQuery,
                 isLoading = state.isLoading,
                 bookmarkedOnly = false,
@@ -96,7 +106,6 @@ fun HomeScreen(
                 DocumentActions(
                     document = document,
                     onDismiss = { onEvent(HomeUiEvent.UpdateSelectedDocument(null)) },
-                    onOpen = { onDocumentClick(document) },
                     onBookmark = { id, bookmarked -> onEvent(HomeUiEvent.OnBookmarkClick(id, bookmarked)) },
                     onChanged = { onEvent(HomeUiEvent.OnDocumentsLoad) },
                     onTool = onTool,

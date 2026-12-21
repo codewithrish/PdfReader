@@ -5,6 +5,8 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -18,6 +20,7 @@ import com.codewithrish.pdfreader.core.designsystem.icon.CwrIcons.ToolsSelected
 import com.codewithrish.pdfreader.ui.screen.gallery.GalleryTabRoute
 import com.codewithrish.pdfreader.ui.screen.home.HomeGraph
 import com.codewithrish.pdfreader.ui.screen.home.HomeRoute
+import com.codewithrish.pdfreader.ui.screen.home.LibraryRoute
 import com.codewithrish.pdfreader.ui.screen.settings.SettingsGraph
 import com.codewithrish.pdfreader.ui.screen.settings.SettingsScreen
 import com.codewithrish.pdfreader.ui.screen.tools.ToolsGraph
@@ -39,6 +42,14 @@ enum class TopLevelDestination(
         titleTextId = R.string.app_name,
         route = HomeRoute::class,
         baseRoute = HomeGraph::class,
+    ),
+
+    LIBRARY(
+        selectedIcon = Icons.Filled.Folder,
+        unselectedIcon = Icons.Outlined.Folder,
+        iconTextId = R.string.feature_library,
+        titleTextId = R.string.feature_library,
+        route = LibraryRoute::class,
     ),
 
     GALLERY(

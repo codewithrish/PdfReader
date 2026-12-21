@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_no_text">No readable English or Hindi text was found in this PDF.</string>
+    <string name="ocr_note_save">Save text to Notes</string>
+    <string name="ocr_note_confirm">Save recognized text to Notes?</string>
+    <string name="ocr_note_confirm_body">Create a note from the searchable text in this PDF.</string>
+    <string name="ocr_note_saved">Text saved to Notes</string>
+    <string name="ocr_note_too_large">The recognized text is too long for one note. Split the PDF and create notes from the smaller files.</string>
+</resources>

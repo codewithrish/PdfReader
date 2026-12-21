@@ -101,7 +101,6 @@ fun BookmarksScreen(
                 DocumentActions(
                     document = document,
                     onDismiss = { onEvent(BookmarksUiEvent.UpdateSelectedDocument(null)) },
-                    onOpen = { onDocumentClick(document) },
                     onBookmark = { id, bookmarked -> onEvent(BookmarksUiEvent.OnBookmarkClick(id, bookmarked)) },
                     onChanged = { onEvent(BookmarksUiEvent.LoadBookMarks) },
                     onTool = onTool,

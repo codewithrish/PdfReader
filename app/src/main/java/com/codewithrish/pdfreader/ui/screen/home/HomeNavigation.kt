@@ -21,6 +21,8 @@ import kotlinx.serialization.Serializable
 
 fun NavController.navigateToHome(navOptions: NavOptions) = navigate(route = HomeRoute, navOptions = navOptions)
 
+internal fun NavController.navigateToLibrary(navOptions: NavOptions) = navigate(route = LibraryRoute, navOptions = navOptions)
+
 internal fun NavGraphBuilder.homeSection(
     onDocumentClick: (Document) -> Unit,
     onTool: (PdfTool, Document) -> Unit,
@@ -40,22 +42,24 @@ internal fun NavGraphBuilder.homeSection(
                 onBrowse = { onShortcut("library") },
                 onOpen = onDocumentClick,
                 onShortcut = onShortcut,
+                searchModel = model,
             )
         }
-        dashboardComposable<LibraryRoute> {
-            StoragePermissionManager {
-                val model: HomeViewModel = hiltViewModel()
-                val state by model.state.collectAsStateWithLifecycle()
-                HomeScreen(
-                    state = state,
-                    onEvent = model.onEvent,
-                    onDocumentClick = onDocumentClick,
-                    onTool = onTool,
-                    onBack = onBackFromBookmarks,
-                    onResumeLibrary = { model.refreshIfStale() },
-                )
-            }
-        }
         bookmarksScreen(onDocumentClick, onTool, onBackFromBookmarks)
+    }
+    dashboardComposable<LibraryRoute> {
+        StoragePermissionManager {
+            val model: HomeViewModel = hiltViewModel()
+            val state by model.state.collectAsStateWithLifecycle()
+            val usage by usageStore.state.collectAsStateWithLifecycle()
+            HomeScreen(
+                state = state,
+                onEvent = model.onEvent,
+                onDocumentClick = onDocumentClick,
+                onTool = onTool,
+                recentIds = usage.recent,
+                onResumeLibrary = { model.refreshIfStale() },
+            )
+        }
     }
 }

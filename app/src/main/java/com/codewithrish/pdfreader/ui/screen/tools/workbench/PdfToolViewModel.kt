@@ -5,18 +5,22 @@ import com.codewithrish.pdfreader.core.analytics.track
 import com.codewithrish.pdfreader.core.analytics.AnalyticsHelper
 import com.codewithrish.pdfreader.core.analytics.NonFatal
 import android.content.Context
+import com.codewithrish.pdfreader.R
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import android.text.format.Formatter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.codewithrish.pdfreader.core.data.repository.DocumentsRepository
 import com.codewithrish.pdfreader.core.pdf.PdfInspection
 import com.codewithrish.pdfreader.core.pdf.MergeInputException
 import com.codewithrish.pdfreader.core.pdf.MergeInputIssue
 import com.codewithrish.pdfreader.core.pdf.PdfTool
 import com.codewithrish.pdfreader.core.pdf.PdfToolOptions
 import com.codewithrish.pdfreader.core.pdf.PdfToolProcessor
+import com.codewithrish.pdfreader.core.pdf.publishSearchablePdf
 import com.codewithrish.pdfreader.core.pdf.readLimitedText
 import com.codewithrish.pdfreader.ui.screen.gallery.saveJpegsToGallery
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
@@ -48,7 +52,14 @@ internal data class ToolInput(
     val size: String?,
     val mergeAccess: MergeAccess? = null,
 )
-internal data class ToolOutput(val file: File, val size: String, val galleryCount: Int = 0)
+internal data class ToolOutput(
+    val file: File,
+    val size: String,
+    val galleryCount: Int = 0,
+    val ocrNoteSaved: Boolean = false,
+    val searchable: Boolean = false,
+    val searchableCopySaved: Boolean = false,
+)
 internal data class ToolState(
     val inputs: List<ToolInput> = emptyList(),
     val options: PdfToolOptions = PdfToolOptions(),
@@ -61,12 +72,14 @@ internal data class ToolState(
     val error: String? = null,
     val saved: Boolean = false,
     val mergeUnlockError: String? = null,
+    val sourceLocked: Boolean = false,
 )
 
 @HiltViewModel
 internal class PdfToolViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val analytics: AnalyticsHelper,
+    private val documentsRepository: DocumentsRepository,
 ) : ViewModel() {
     private val processor = PdfToolProcessor(context)
     private val mutableState = MutableStateFlow(ToolState())
@@ -97,7 +110,7 @@ internal class PdfToolViewModel @Inject constructor(
                     } else readInput(uri)
                 }
             }
-            mutableState.update { it.copy(inputs = inputs, inspection = null, html = null, preview = null, previewPage = 1, output = null, saved = false) }
+            mutableState.update { it.copy(inputs = inputs, options = it.options.copy(inputPassword = "", pageOrganization = null), inspection = null, sourceLocked = false, html = null, preview = null, previewPage = 1, output = null, saved = false) }
             if (tool == PdfTool.MERGE) {
                 for (input in inputs.filter { it.mergeAccess == MergeAccess.Checking }) {
                     inspectMergeInput(input.uri)
@@ -116,7 +129,7 @@ internal class PdfToolViewModel @Inject constructor(
                     val inspection = processor.inspect(inputs.single().uri, state.value.options.inputPassword)
                     mutableState.update { it.copy(inspection = inspection) }
                 } catch (_: InvalidPasswordException) {
-                    mutableState.update { it.copy(error = "This PDF is password protected. Enter its password below.") }
+                    mutableState.update { it.copy(sourceLocked = true, error = context.getString(R.string.tools_pdf_locked)) }
                 }
             }
         }
@@ -137,7 +150,8 @@ internal class PdfToolViewModel @Inject constructor(
             mergePasswords.remove(it.inputs[index].uri)
             it.copy(
                 inputs = it.inputs.filterIndexed { i, _ -> i != index },
-                inspection = null, output = null, html = null, preview = null, previewPage = 1, saved = false, error = null,
+                options = it.options.copy(pageOrganization = null),
+                inspection = null, sourceLocked = false, output = null, html = null, preview = null, previewPage = 1, saved = false, error = null,
             )
         }
     }
@@ -182,16 +196,29 @@ internal class PdfToolViewModel @Inject constructor(
         MergeInputIssue.UNAVAILABLE -> MergeAccess.Unavailable
     }
 
+    fun clearResult() {
+        mutableState.update { if (it.busy) it else it.copy(output = null, saved = false, error = null) }
+    }
+
     fun changeOptions(edit: (PdfToolOptions) -> PdfToolOptions) {
-        mutableState.update {
-            if (it.busy) it else it.copy(options = edit(it.options), output = null, saved = false, error = null)
+        mutableState.update { current ->
+            if (current.busy) return@update current
+            val updated = edit(current.options)
+            if (current.options.pageOrganization != null && updated.inputPassword != current.options.inputPassword) {
+                current.copy(
+                    options = updated.copy(pageOrganization = null), inspection = null, sourceLocked = true,
+                    output = null, saved = false, error = null,
+                )
+            } else {
+                current.copy(options = updated, output = null, saved = false, error = null)
+            }
         }
     }
 
     fun inspect() = work {
         val input = state.value.inputs.singleOrNull() ?: return@work
         val inspection = processor.inspect(input.uri, state.value.options.inputPassword)
-        mutableState.update { it.copy(inspection = inspection) }
+        mutableState.update { it.copy(inspection = inspection, sourceLocked = false) }
     }
 
     fun preview(page: Int) = work {
@@ -201,7 +228,7 @@ internal class PdfToolViewModel @Inject constructor(
         mutableState.update { it.copy(preview = bitmap, previewPage = page) }
     }
 
-    fun generate(tool: PdfTool, saveImages: Boolean = false) = work {
+    fun generate(tool: PdfTool, saveImages: Boolean = false, targetKb: Int? = null, searchableScan: Boolean = false) = work {
         val request = state.value
         if (tool == PdfTool.MERGE && (request.inputs.size < tool.minimumFiles ||
             request.inputs.any { it.mergeAccess !is MergeAccess.Ready })) return@work
@@ -211,12 +238,19 @@ internal class PdfToolViewModel @Inject constructor(
             val directory = File(context.cacheDir, "pdf-tools").apply { mkdirs() }
             val jobDirectory = Files.createTempDirectory(directory.toPath(), "result-").toFile()
             val base = request.inputs.firstOrNull()?.label.orEmpty().substringBeforeLast('.')
-                .replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim(' ', '.').take(48).ifEmpty { "document" }
+                .replace(Regex("[^\\p{L}\\p{M}\\p{N} ._-]"), "_").trim(' ', '.').take(48).ifEmpty { "document" }
             val output = File(jobDirectory, "$base-${tool.name.lowercase()}.${tool.outputExtension}")
             try {
-                processor.run(tool, request.inputs.map { it.uri }, request.options, output, passwords)
+                if (tool == PdfTool.COMPRESS && targetKb != null) {
+                    processor.compressToTarget(request.inputs.single().uri, request.options.inputPassword, targetKb, output)
+                } else {
+                    processor.run(tool, request.inputs.map { it.uri }, request.options, output, passwords, searchableScan)
+                }
                 check(output.length() > 0) { "The operation produced an empty file." }
-                ToolOutput(output, Formatter.formatFileSize(context, output.length()))
+                ToolOutput(
+                    output, Formatter.formatFileSize(context, output.length()),
+                    searchable = tool == PdfTool.OCR || tool == PdfTool.SCAN && searchableScan,
+                )
             } catch (error: Exception) {
                 jobDirectory.deleteRecursively()
                 throw error
@@ -225,6 +259,23 @@ internal class PdfToolViewModel @Inject constructor(
         mutableState.update { it.copy(output = output) }
         analytics.track(GrowthEvent.PDF_TOOL_COMPLETE, "tool" to tool.name.lowercase())
         if (saveImages && tool == PdfTool.JPG) publishImages(output)
+    }
+
+    fun saveOcrNote() = work {
+        val output = state.value.output ?: return@work
+        if (output.ocrNoteSaved) return@work
+        savePdfOcrNote(context, output.file)
+        mutableState.update { it.copy(output = output.copy(ocrNoteSaved = true)) }
+        analytics.track(GrowthEvent.NOTE_CREATE, "source" to "ocr")
+    }
+
+    fun saveSearchablePdfToLibrary() = work {
+        val output = state.value.output ?: return@work
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !output.searchable || output.searchableCopySaved) return@work
+        val document = publishSearchablePdf(context, output.file)
+        mutableState.update { it.copy(output = output.copy(searchableCopySaved = true)) }
+        documentsRepository.insertDocument(document)
+        analytics.track(GrowthEvent.PDF_TOOL_EXPORT, "format" to "pdf", "destination" to "library")
     }
 
     fun saveImagesToGallery() = work {
@@ -279,6 +330,12 @@ internal class PdfToolViewModel @Inject constructor(
                 showError(error.message ?: "Could not finish the operation.")
             } catch (_: SecurityException) {
                 showError("File access expired. Choose the source or destination again.")
+            } catch (error: java.util.zip.ZipException) {
+                NonFatal.report("pdf_tool_zip", error)
+                showError("This Office file looks corrupted or uses an unsupported archive format.")
+            } catch (error: java.io.FileNotFoundException) {
+                NonFatal.report("pdf_tool_missing", error)
+                showError("File access expired. Please select the file again.")
             } catch (error: IOException) {
                 NonFatal.report("pdf_tool_io", error)
                 showError("Could not read or write the document. Check the file and available storage.")

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_title">PDF संपादित करें</string>
+    <string name="editor_choose_pdf">PDF चुनें</string>
+    <string name="editor_empty_hint">टेक्स्ट संपादित करने, फ़ोटो जोड़ने, चित्र बनाने, आकार या क्लिक करने योग्य लिंक डालने के लिए PDF खोलें — 100% ऑफ़लाइन।</string>
+    <string name="editor_scanned_notice">यह पेज स्कैन की गई छवि जैसा दिखता है। आप ऊपर ओवरले जोड़ सकते हैं या इसे खोजने योग्य बनाने के लिए OCR चला सकते हैं।</string>
+    <string name="editor_run_ocr">खोजने योग्य बनाएँ (OCR)</string>
+    <string name="editor_tap_text_hint">बदलने के लिए पहचाने गए टेक्स्ट पर टैप करें, या नीचे के टूल चुनें।</string>
+    <string name="editor_tool_select">हिलाएँ</string>
+    <string name="editor_tool_text">टेक्स्ट</string>
+    <string name="editor_tool_image">छवि</string>
+    <string name="editor_tool_draw">ड्रॉ</string>
+    <string name="editor_tool_shape">आकार</string>
+    <string name="editor_tool_link">लिंक</string>
+    <string name="editor_undo">पूर्ववत</string>
+    <string name="editor_redo">फिर से करें</string>
+    <string name="editor_delete">चुना हुआ हटाएँ</string>
+    <string name="editor_save_copy">कॉपी सहेजें</string>
+    <string name="editor_saved">संपादित कॉपी सहेजी गई</string>
+    <string name="editor_save_failed">संपादित PDF सहेजी नहीं जा सकी।</string>
+    <string name="editor_open_failed">यह PDF खोली नहीं जा सकी।</string>
+    <string name="editor_password_hint">PDF पासवर्ड डालें</string>
+    <string name="editor_add_text_title">टेक्स्ट जोड़ें</string>
+    <string name="editor_edit_text_title">टेक्स्ट बदलें</string>
+    <string name="editor_text_placeholder">टेक्स्ट लिखें (इंग्लिश या हिंदी)</string>
+    <string name="editor_cover_original">पुराना टेक्स्ट ढँकें</string>
+    <string name="editor_add_link_title">क्लिक करने योग्य लिंक जोड़ें</string>
+    <string name="editor_link_placeholder">https://example.com या mailto:</string>
+    <string name="editor_link_invalid">सही वेब लिंक या ईमेल पता डालें।</string>
+    <string name="editor_shape_rect">आयत</string>
+    <string name="editor_shape_circle">वृत्त</string>
+    <string name="editor_shape_line">रेखा</string>
+    <string name="editor_shape_highlight">हाइलाइट</string>
+    <string name="editor_page_counter">पेज %1$d / %2$d</string>
+    <string name="editor_send_onesend">OneSend से भेजें</string>
+    <string name="editor_resize_smaller">छोटा</string>
+    <string name="editor_resize_larger">बड़ा</string>
+</resources>

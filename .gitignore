@@ -15,3 +15,11 @@ app/release
 .externalNativeBuild
 .cxx
 local.properties
+
+**/build/
+/.kotlin/
+/apple/.build/
+/apple/.build-ios-sim/
+/apple/.build-macos/
+/apple/Frameworks/
+**/xcuserdata/

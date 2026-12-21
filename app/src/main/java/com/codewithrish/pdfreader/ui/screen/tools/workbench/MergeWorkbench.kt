@@ -11,28 +11,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
@@ -57,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,8 +66,6 @@ import com.codewithrish.pdfreader.ui.theme.StudioHeroStart
 import com.codewithrish.pdfreader.ui.theme.StudioOnPrimary
 import com.codewithrish.pdfreader.ui.theme.studioPalette
 import com.codewithrish.pdfreader.ui.theme.studioGlass
-import com.codewithrish.pdfreader.ui.theme.studioGlassFill
-import com.codewithrish.pdfreader.ui.theme.studioBackdrop
 
 @Composable
 internal fun MergeWorkbench(viewModel: PdfToolViewModel, goBack: () -> Unit) {
@@ -106,119 +95,18 @@ internal fun MergeWorkbench(viewModel: PdfToolViewModel, goBack: () -> Unit) {
         FileProvider.getUriForFile(context, "${context.packageName}.provider", it.file)
     }
 
-    Column(
-        Modifier.fillMaxSize().background(studioBackdrop(palette))
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical)),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 10.dp, end = 18.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MergeIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", true, palette.ink, ::back)
-            Text("Merge PDF", color = palette.ink, style = MaterialTheme.typography.titleLarge)
-        }
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item("hero") {
-                Column(
-                    Modifier.fillMaxWidth().clip(StudioCardShape)
-                        .background(Brush.horizontalGradient(listOf(StudioHeroStart, StudioHeroEnd)))
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(38.dp).background(Color(0xFF7866C1), StudioControlShape), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(R.drawable.ic_tool_combine), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                        }
-                        Text("Combine documents", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                    }
-                    Text("Add PDFs, arrange their order, and save them as one file.", color = Color(0xFFE5E6FF), style = MaterialTheme.typography.bodyMedium)
-                    StudioButton(
-                        onClick = { picker.launch(arrayOf("application/pdf")) },
-                        enabled = !state.busy && state.inputs.size < PdfTool.MERGE.maximumFiles,
-                    ) {
-                        Text(if (state.inputs.isEmpty()) "Choose PDFs" else "Add PDFs", color = StudioOnPrimary, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
-            if (state.inputs.isNotEmpty()) {
-                item("files-title") {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 3.dp, end = 3.dp, top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Merge order", color = palette.ink, style = MaterialTheme.typography.titleMedium)
-                        Text("${state.inputs.size} ${if (state.inputs.size == 1) "file" else "files"}", color = palette.muted, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-            itemsIndexed(state.inputs, key = { _, input -> input.uri.toString() }) { index, input ->
-                MergeSourceCard(
-                    input = input,
-                    index = index,
-                    canMoveUp = !state.busy && index > 0,
-                    canMoveDown = !state.busy && index < state.inputs.lastIndex,
-                    busy = state.busy,
-                    onUp = { viewModel.moveInput(index, -1) },
-                    onDown = { viewModel.moveInput(index, 1) },
-                    onRemove = { viewModel.removeInput(index) },
-                    onUnlock = {
-                        viewModel.clearMergeUnlockError()
-                        selectedForUnlock = input.uri.toString()
-                    },
-                    modifier = Modifier.animateItem(placementSpec = spring(stiffness = 300f, dampingRatio = 0.78f)),
-                )
-            }
-            state.error?.let { error ->
-                item("error") {
-                    Text(error, color = palette.roseInk, style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.fillMaxWidth().background(palette.rose, StudioControlShape).padding(12.dp))
-                }
-            }
-            if (output != null) {
-                item("result") {
-                    Column(
-                        Modifier.fillMaxWidth().background(palette.mint, StudioCardShape).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(if (state.saved) "Merged PDF saved" else "Merged PDF ready", style = MaterialTheme.typography.titleMedium, color = palette.mintInk)
-                        Text(output.file.name, color = palette.ink, style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { showPreview = true }, enabled = !state.busy) { Text("Preview PDF", color = palette.mintInk) }
-                            TextButton(
-                                enabled = !state.busy,
-                                onClick = {
-                                    outputUri()?.let { uri ->
-                                        val share = Intent(Intent.ACTION_SEND).apply {
-                                            type = "application/pdf"
-                                            putExtra(Intent.EXTRA_STREAM, uri)
-                                            clipData = ClipData.newRawUri(output.file.name, uri)
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        context.startActivity(Intent.createChooser(share, null))
-                                    }
-                                },
-                            ) { Text("Share", color = palette.mintInk) }
-                        }
-                    }
-                }
-            }
-        }
-
-        Column(
-            Modifier.fillMaxWidth().background(studioGlassFill(palette)).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
+    ToolWorkbenchScaffold(
+        title = stringResource(R.string.tool_label_merge),
+        onBack = ::back,
+        bottomActions = {
+            val readyPages = state.inputs.sumOf { (it.mergeAccess as? MergeAccess.Ready)?.pages ?: 0 }
             val hint = when {
-                locked > 0 -> "Unlock $locked ${if (locked == 1) "file" else "files"} to continue."
-                unavailable > 0 -> "Remove the unavailable files to continue."
-                state.busy -> "Working on your PDFs…"
-                state.inputs.size < 2 -> "Add at least two PDFs to merge."
+                locked > 0 -> pluralStringResource(R.plurals.workbench_unlock_count, locked, locked)
+                unavailable > 0 -> stringResource(R.string.workbench_merge_remove_unavailable)
+                state.busy -> stringResource(R.string.workbench_merge_working)
+                state.inputs.size < 2 -> stringResource(R.string.workbench_merge_minimum)
                 output != null -> null
-                else -> "${state.inputs.mapNotNull { (it.mergeAccess as? MergeAccess.Ready)?.pages }.sum()} pages ready to combine"
+                else -> stringResource(R.string.workbench_merge_pages_ready, readyPages)
             }
             AnimatedContent(
                 hint, transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -234,7 +122,92 @@ internal fun MergeWorkbench(viewModel: PdfToolViewModel, goBack: () -> Unit) {
                 enabled = if (output != null) !state.busy else canMerge,
             ) {
                 if (state.busy) CircularProgressIndicator(color = palette.indigo, strokeWidth = 2.dp, modifier = Modifier.size(21.dp))
-                else Text(if (output == null) "Merge PDFs" else "Save merged PDF", color = if (canMerge || output != null) StudioOnPrimary else palette.muted, style = MaterialTheme.typography.labelLarge)
+                else Text(if (output == null) stringResource(R.string.workbench_merge_action) else stringResource(R.string.workbench_merge_save), color = if (canMerge || output != null) StudioOnPrimary else palette.muted, style = MaterialTheme.typography.labelLarge)
+            }
+        },
+    ) {
+        item("hero") {
+            Column(
+                Modifier.fillMaxWidth().clip(StudioCardShape)
+                    .background(Brush.horizontalGradient(listOf(StudioHeroStart, StudioHeroEnd)))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(38.dp).background(Color(0xFF7866C1), StudioControlShape), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_tool_combine), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    Text(stringResource(R.string.workbench_merge_title), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                }
+                Text(stringResource(R.string.workbench_merge_hint), color = Color(0xFFE5E6FF), style = MaterialTheme.typography.bodyMedium)
+                StudioButton(
+                    onClick = { picker.launch(arrayOf("application/pdf")) },
+                    enabled = !state.busy && state.inputs.size < PdfTool.MERGE.maximumFiles,
+                ) {
+                    Text(if (state.inputs.isEmpty()) stringResource(R.string.workbench_merge_choose) else stringResource(R.string.workbench_merge_add), color = StudioOnPrimary, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        if (state.inputs.isNotEmpty()) {
+            item("files-title") {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 3.dp, end = 3.dp, top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.workbench_merge_order), color = palette.ink, style = MaterialTheme.typography.titleMedium)
+                    Text(pluralStringResource(R.plurals.workbench_file_count, state.inputs.size, state.inputs.size), color = palette.muted, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        itemsIndexed(state.inputs, key = { _, input -> input.uri.toString() }) { index, input ->
+            MergeSourceCard(
+                input = input,
+                index = index,
+                canMoveUp = !state.busy && index > 0,
+                canMoveDown = !state.busy && index < state.inputs.lastIndex,
+                busy = state.busy,
+                onUp = { viewModel.moveInput(index, -1) },
+                onDown = { viewModel.moveInput(index, 1) },
+                onRemove = { viewModel.removeInput(index) },
+                onUnlock = {
+                    viewModel.clearMergeUnlockError()
+                    selectedForUnlock = input.uri.toString()
+                },
+                modifier = Modifier.animateItem(placementSpec = spring(stiffness = 300f, dampingRatio = 0.78f)),
+            )
+        }
+        state.error?.let { error ->
+            item("error") {
+                Text(error, color = palette.roseInk, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().background(palette.rose, StudioControlShape).padding(12.dp))
+            }
+        }
+        if (output != null) {
+            item("result") {
+                Column(
+                    Modifier.fillMaxWidth().background(palette.mint, StudioCardShape).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(if (state.saved) stringResource(R.string.workbench_merge_saved) else stringResource(R.string.workbench_merge_ready), style = MaterialTheme.typography.titleMedium, color = palette.mintInk)
+                    Text(output.file.name, color = palette.ink, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { showPreview = true }, enabled = !state.busy) { Text(stringResource(R.string.workbench_preview_pdf), color = palette.mintInk) }
+                        TextButton(
+                            enabled = !state.busy,
+                            onClick = {
+                                outputUri()?.let { uri ->
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/pdf"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        clipData = ClipData.newRawUri(output.file.name, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, null))
+                                }
+                            },
+                        ) { Text(stringResource(R.string.viewer_share), color = palette.mintInk) }
+                    }
+                }
             }
         }
     }
@@ -249,9 +222,9 @@ internal fun MergeWorkbench(viewModel: PdfToolViewModel, goBack: () -> Unit) {
             onEdit = viewModel::clearMergeUnlockError,
             onDismiss = { if (!state.busy) selectedForUnlock = null },
             onSubmit = { viewModel.unlockMergeInput(pending.uri, it) },
-            actionLabel = "Unlock and include",
-            explanation = if (lockedAccess.ownerRequired) "Enter the owner password to permit merging."
-                else "Unlock this file for the merge. The combined PDF will have no password.",
+            actionLabel = stringResource(R.string.workbench_merge_include),
+            explanation = if (lockedAccess.ownerRequired) stringResource(R.string.workbench_merge_owner_required)
+                else stringResource(R.string.workbench_merge_password_hint),
         )
     } else if (selectedForUnlock != null) {
         androidx.compose.runtime.LaunchedEffect(selectedForUnlock) { selectedForUnlock = null }
@@ -260,9 +233,9 @@ internal fun MergeWorkbench(viewModel: PdfToolViewModel, goBack: () -> Unit) {
     if (confirmExit) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
-            title = { Text("Stop this operation?") },
-            confirmButton = { TextButton(onClick = { viewModel.cancel(); goBack() }) { Text("Stop and leave") } },
-            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Keep working") } },
+            title = { Text(stringResource(R.string.workbench_stop)) },
+            confirmButton = { TextButton(onClick = { viewModel.cancel(); goBack() }) { Text(stringResource(R.string.workbench_stop_leave)) } },
+            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(stringResource(R.string.workbench_keep_working)) } },
         )
     }
     if (showPreview) outputUri()?.let { PdfOutputPreview(it, "") { showPreview = false } }
@@ -283,21 +256,24 @@ private fun MergeSourceCard(
 ) {
     val palette = studioPalette()
     val access = input.mergeAccess
+    val unlockFile = stringResource(R.string.workbench_unlock_named, input.label)
     Column(
         modifier.fillMaxWidth().studioGlass(palette, StudioCardShape).padding(start = 13.dp, end = 6.dp, top = 12.dp, bottom = 6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(31.dp).background(palette.violet, CircleShape), contentAlignment = Alignment.Center) {
-                Text((index + 1).toString(), color = palette.violetInk, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.workbench_merge_file_order, index + 1), color = palette.violetInk, style = MaterialTheme.typography.labelLarge)
             }
             Column(Modifier.weight(1f)) {
                 Text(input.label, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.ink, style = MaterialTheme.typography.titleSmall)
-                val pageLabel = (access as? MergeAccess.Ready)?.pages?.let { "$it ${if (it == 1) "page" else "pages"}" }
+                val pageLabel = (access as? MergeAccess.Ready)?.pages?.let { pages ->
+                    pluralStringResource(R.plurals.workbench_page_count, pages, pages)
+                }
                 val details = listOfNotNull(input.size, pageLabel).joinToString(" · ")
                 if (details.isNotEmpty()) Text(details, color = palette.muted, style = MaterialTheme.typography.bodySmall)
             }
-            MergeIconButton(Icons.Default.Close, "Remove ${input.label}", !busy, palette.muted, onRemove)
+            MergeIconButton(Icons.Default.Close, stringResource(R.string.workbench_remove_named, input.label), !busy, palette.muted, onRemove)
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -313,22 +289,22 @@ private fun MergeSourceCard(
                 when (current) {
                     is MergeAccess.Locked -> StudioButton(
                         onClick = onUnlock,
-                        modifier = Modifier.semantics { contentDescription = "Unlock ${input.label}" },
+                        modifier = Modifier.semantics { contentDescription = unlockFile },
                         enabled = !busy,
                         background = palette.amber,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.amberInk, modifier = Modifier.size(15.dp))
-                            Text("Locked · Unlock", color = palette.amberInk, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.workbench_merge_locked), color = palette.amberInk, style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                    is MergeAccess.Ready -> StatusPill(if (current.unlocked) "Unlocked" else "Ready", palette.mint, palette.mintInk, current.unlocked)
-                    MergeAccess.Unavailable -> StatusPill("Unavailable", palette.rose, palette.roseInk)
-                    else -> StatusPill("Checking…", palette.violet, palette.violetInk)
+                    is MergeAccess.Ready -> StatusPill(if (current.unlocked) stringResource(R.string.workbench_merge_unlocked) else stringResource(R.string.workbench_merge_file_ready), palette.mint, palette.mintInk, current.unlocked)
+                    MergeAccess.Unavailable -> StatusPill(stringResource(R.string.workbench_merge_unavailable), palette.rose, palette.roseInk)
+                    else -> StatusPill(stringResource(R.string.workbench_merge_checking), palette.violet, palette.violetInk)
                 }
             }
-            MergeIconButton(Icons.Default.ArrowUpward, "Move ${input.label} up", canMoveUp, palette.indigo, onUp)
-            MergeIconButton(Icons.Default.ArrowDownward, "Move ${input.label} down", canMoveDown, palette.indigo, onDown)
+            MergeIconButton(Icons.Default.ArrowUpward, stringResource(R.string.workbench_move_named_up, input.label), canMoveUp, palette.indigo, onUp)
+            MergeIconButton(Icons.Default.ArrowDownward, stringResource(R.string.workbench_move_named_down, input.label), canMoveDown, palette.indigo, onDown)
         }
     }
 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organize_keep_pages">Organize</string>
+    <string name="organize_extract_pages">Extract</string>
+    <string name="organize_reset">Reset</string>
+    <string name="organize_edit_hint">Select a page to move, rotate, or remove it.</string>
+    <string name="organize_extract_hint">Select the pages to include in the new PDF. They’ll stay in the order shown.</string>
+    <string name="organize_source_page">Page %1$d</string>
+    <string name="organize_output_page_count">%1$d/%2$d pages in the new PDF</string>
+    <string name="organize_move_earlier">Move page earlier</string>
+    <string name="organize_move_later">Move page later</string>
+    <string name="organize_rotate_page">Rotate page clockwise</string>
+    <string name="organize_remove_page">Remove page</string>
+    <string name="organize_pick_valid_pages">Select at least one valid page.</string>
+</resources>

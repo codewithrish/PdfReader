@@ -58,6 +58,8 @@ gson = "2.15.0"
 #Pdf Box — G11: HIGH RISK group (upgraded separately with manual regression test)
 pdfboxAndroid = "2.0.27.0"
 mlkitOcr = "16.0.1"
+mlkitCodeScanner = "16.1.0"
+mlkitScanner = "16.0.0"
 mlkitTranslate = "17.0.3"
 jexcelapi = "2.6.12"
 poi = "6.0.1"
@@ -173,6 +175,9 @@ androidx-google-fonts = { module = "androidx.compose.ui:ui-text-google-fonts" }
 
 #Pdf Box Android
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfboxAndroid" }
+mlkit-devanagari = { module = "com.google.mlkit:text-recognition-devanagari", version.ref = "mlkitOcr" }
+mlkit-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "mlkitCodeScanner" }
+mlkit-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkitScanner" }
 mlkit-ocr = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitOcr" }
 mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitTranslate" }
 jexcelapi = { module = "net.sourceforge.jexcelapi:jxl", version.ref = "jexcelapi" }
@@ -199,6 +204,8 @@ androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 #Hilt
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

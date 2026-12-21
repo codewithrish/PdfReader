@@ -6,7 +6,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.codewithrish.pdfreader.ui.theme.PdfReaderTheme
-import org.junit.Assert.assertTrue
+import com.codewithrish.pdfreader.core.pdf.PdfTool
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,16 +17,19 @@ class PersonalizedHomeTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun firstRunOffersLibraryWithoutShowingAFileList() {
-        var browsed = false
+    fun firstRunOffersTheQuickActionsWithoutShowingAFileList() {
+        var shortcut: String? = null
         compose.setContent {
             PdfReaderTheme {
-                PersonalizedHome(HomeUsage(), emptyList(), { browsed = true }, {}, {})
+                PersonalizedHome(HomeUsage(), emptyList(), {}, {}, { shortcut = it })
             }
         }
-        compose.onNodeWithText("Welcome to One App").assertIsDisplayed()
-        compose.onNodeWithText("Library").assertDoesNotExist()
-        compose.onNodeWithText("Browse files").performClick()
-        compose.runOnIdle { assertTrue(browsed) }
+        compose.onNodeWithText("Quick actions").assertIsDisplayed()
+        compose.onNodeWithText("Scan").assertIsDisplayed()
+        compose.onNodeWithText("Photo to PDF").assertIsDisplayed()
+        compose.onNodeWithText("Merge PDFs").assertIsDisplayed()
+        compose.onNodeWithText("Recently opened").assertDoesNotExist()
+        compose.onNodeWithText("Compress to a target KB").performClick()
+        compose.runOnIdle { assertEquals(toolShortcut(PdfTool.COMPRESS), shortcut) }
     }
 }

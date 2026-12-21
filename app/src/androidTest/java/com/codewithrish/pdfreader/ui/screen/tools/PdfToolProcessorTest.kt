@@ -51,6 +51,40 @@ class PdfToolProcessorTest {
     }
 
     @Test
+    fun exactCompressionKeepsSourceAndRejectsAnUnreachableTarget() = runBlocking {
+        val source = sourcePdf(*Array(60) { "Page ${it + 1}" })
+        val original = source.readBytes()
+        val result = File(directory, "compressed.pdf")
+        processor.compressToTarget(uri(source), "", 100, result)
+        assertTrue(result.length() in 1..100_000)
+        assertEquals(60, PDDocument.load(result).use { it.numberOfPages })
+        assertTrue(original.contentEquals(source.readBytes()))
+        val failure = runCatching { processor.compressToTarget(uri(source), "", 1, result) }
+        assertTrue(failure.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(original.contentEquals(source.readBytes()))
+    }
+
+    @Test
+    fun photoResizeProducesExactDimensionsAndStaysUnderTarget() {
+        val image = File(directory, "photo.png")
+        val bitmap = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+        try {
+            Canvas(bitmap).drawColor(Color.rgb(18, 99, 179))
+            image.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        } finally {
+            bitmap.recycle()
+        }
+        val original = image.readBytes()
+        val resized = resizeFormImage(context, uri(image), 300, 400, 10, false)
+        assertTrue(resized.size in 1..10_000)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(resized, 0, resized.size, bounds)
+        assertEquals(300, bounds.outWidth)
+        assertEquals(400, bounds.outHeight)
+        assertTrue(original.contentEquals(image.readBytes()))
+    }
+
+    @Test
     fun mergeSplitAndReorderKeepAllExpectedPages() = runBlocking {
         val first = sourcePdf("first", "second", "third")
         val second = sourcePdf("fourth")

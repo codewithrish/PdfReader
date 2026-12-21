@@ -25,8 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.codewithrish.pdfreader.R
 import com.codewithrish.pdfreader.core.pdf.PdfToolProcessor
 import kotlinx.coroutines.CancellationException
 
@@ -61,23 +63,23 @@ internal fun PdfOutputPreview(uri: Uri, password: String, onClose: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("PDF preview", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.workbench_pdf_preview_title), style = MaterialTheme.typography.titleLarge)
                 val bitmap = rendered?.getOrNull()
                 when {
                     count < 0 || rendered?.isFailure == true ->
-                        Text("Could not display this preview. The generated file can still be saved.")
+                        Text(stringResource(R.string.workbench_pdf_preview_error))
                     bitmap != null ->
-                        Image(bitmap.asImageBitmap(), "Page $page", Modifier.fillMaxWidth().heightIn(max = 450.dp))
+                        Image(bitmap.asImageBitmap(), stringResource(R.string.workbench_page, page), Modifier.fillMaxWidth().heightIn(max = 450.dp))
                     else -> CircularProgressIndicator()
                 }
                 if (count > 0) {
-                    Text("Page $page of $count")
+                    Text(stringResource(R.string.workbench_page_of_count, page, count))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { page-- }, enabled = page > 1) { Text("Previous") }
-                        OutlinedButton(onClick = { page++ }, enabled = page < count) { Text("Next") }
+                        OutlinedButton(onClick = { page-- }, enabled = page > 1) { Text(stringResource(R.string.workbench_previous)) }
+                        OutlinedButton(onClick = { page++ }, enabled = page < count) { Text(stringResource(R.string.workbench_next)) }
                     }
                 }
-                TextButton(onClick = onClose) { Text("Close preview") }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.workbench_close_preview)) }
             }
         }
     }

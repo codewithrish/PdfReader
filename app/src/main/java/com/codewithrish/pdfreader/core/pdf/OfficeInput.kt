@@ -14,6 +14,7 @@ import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.apache.poi.hwpf.extractor.WordExtractor
@@ -116,22 +117,100 @@ internal fun csvToText(text: String, delimiter: Char = ','): String {
     return result.toString()
 }
 
-internal fun readOfficeText(tool: PdfTool, source: File): String = ZipFile(source).use { zip ->
-    if (zip.getEntry("content.xml") != null && zip.getEntry("META-INF/manifest.xml") != null) {
-        return@use zip.withXml("content.xml", ::readOpenDocument)
-    }
-    when (tool) {
-        PdfTool.WORD -> zip.withXml("word/document.xml", ::readParagraphs)
-        PdfTool.SLIDES -> {
-            val ordered = zip.readOrderedParts("ppt/presentation.xml", "sldId")
-            require(ordered.isNotEmpty()) { "This presentation contains no slides." }
-            ordered.mapIndexed { index, path ->
-                "Slide ${index + 1}\n\n${zip.withXml(path, ::readParagraphs)}"
-            }.joinToString("\n\n")
+internal fun readOfficeText(tool: PdfTool, source: File): String {
+    val fromZipFile = runCatching {
+        ZipFile(source).use { zip ->
+            if (zip.getEntry("content.xml") != null && zip.getEntry("META-INF/manifest.xml") != null) {
+                return@use zip.withXml("content.xml", ::readOpenDocument)
+            }
+            when (tool) {
+                PdfTool.WORD -> {
+                    val docEntry = findWordDocumentPath(zip)
+                        ?: error("This Word file is missing its document content.")
+                    zip.withXml(docEntry, ::readParagraphs)
+                }
+                PdfTool.SLIDES -> {
+                    val ordered = zip.readOrderedParts("ppt/presentation.xml", "sldId")
+                    require(ordered.isNotEmpty()) { "This presentation contains no slides." }
+                    ordered.mapIndexed { index, path ->
+                        "Slide ${index + 1}\n\n${zip.withXml(path, ::readParagraphs)}"
+                    }.joinToString("\n\n")
+                }
+                PdfTool.EXCEL -> readWorkbook(zip)
+                else -> error("Unsupported Office file type.")
+            }
         }
-        PdfTool.EXCEL -> readWorkbook(zip)
-        else -> error("Unsupported Office file type.")
     }
+    if (fromZipFile.isSuccess) return fromZipFile.getOrThrow()
+    // Fallback for non-strict ZIPs (e.g. downloaded DOCX archives with trailing bytes or ZIP64 headers).
+    if (tool == PdfTool.WORD) {
+        val fallback = runCatching { readWordViaZipStream(source) }.getOrNull()
+        if (fallback != null) return fallback
+    }
+    throw fromZipFile.exceptionOrNull()!!
+}
+
+private fun findWordDocumentPath(zip: ZipFile): String? {
+    zip.getEntry("word/document.xml")?.let { return it.name }
+    val relsEntry = zip.getEntry("_rels/.rels")
+    if (relsEntry != null) {
+        val target = runCatching {
+            zip.withXml(relsEntry.name) { parser ->
+                var found: String? = null
+                parser.eachStart("Relationship") {
+                    val type = getAttributeValue(null, "Type").orEmpty()
+                    if (type.endsWith("/officeDocument") && getAttributeValue(null, "TargetMode") != "External") {
+                        found = getAttributeValue(null, "Target")?.trimStart('/')
+                    }
+                }
+                found
+            }
+        }.getOrNull()
+        if (target != null && zip.getEntry(target) != null) return target
+    }
+    val entries = zip.entries()
+    while (entries.hasMoreElements()) {
+        val name = entries.nextElement().name
+        if (name.equals("word/document.xml", ignoreCase = true) ||
+            (name.startsWith("word/document", ignoreCase = true) && name.endsWith(".xml", ignoreCase = true))
+        ) return name
+    }
+    return null
+}
+
+private fun readWordViaZipStream(source: File): String? {
+    source.inputStream().buffered().use { inp ->
+        ZipInputStream(inp).use { zis ->
+            while (true) {
+                val entry = zis.nextEntry ?: break
+                val name = entry.name.replace('\\', '/')
+                if (name.equals("word/document.xml", ignoreCase = true) ||
+                    (name.startsWith("word/document", ignoreCase = true) && name.endsWith(".xml", ignoreCase = true))
+                ) {
+                    val limited = object : FilterInputStream(zis) {
+                        private var consumed = 0L
+                        override fun read(): Int = super.read().also {
+                            if (it >= 0) require(++consumed <= MAX_OFFICE_XML_BYTES) { "An expanded Office file part exceeds 48 MB." }
+                        }
+                        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { c ->
+                            if (c > 0) {
+                                consumed += c
+                                require(consumed <= MAX_OFFICE_XML_BYTES) { "An expanded Office file part exceeds 48 MB." }
+                            }
+                        }
+                    }
+                    val parser = Xml.newPullParser().apply {
+                        setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+                        runCatching { setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
+                        setInput(limited, null)
+                    }
+                    return readParagraphs(parser)
+                }
+                zis.closeEntry()
+            }
+        }
+    }
+    return null
 }
 
 private const val OFFICE_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -211,7 +290,7 @@ private fun <T> ZipFile.withXml(path: String, parse: (XmlPullParser) -> T): T {
         }
         val parser = Xml.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
-            setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+            runCatching { setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
             setInput(limited, null)
         }
         parse(parser)
@@ -230,16 +309,30 @@ private fun readParagraphs(parser: XmlPullParser): String = buildString {
         while (eventType != XmlPullParser.END_DOCUMENT) {
             if (eventType == XmlPullParser.START_TAG) {
                 when (name) {
-                    "t" -> append(nextText())
+                    "t" -> append(readElementTextSafe())
                     "tab" -> append('\t')
                     "br" -> appendLine()
                 }
             } else if (eventType == XmlPullParser.END_TAG && name == "p") {
                 appendLine()
             }
+            if (length > MAX_DOCUMENT_CHARACTERS) {
+                error("The document contains too much text to lay out on this device.")
+            }
             next()
         }
     }
+}
+
+private fun XmlPullParser.readElementTextSafe(): String {
+    val startDepth = depth
+    val sb = StringBuilder()
+    next()
+    while (eventType != XmlPullParser.END_DOCUMENT && !(eventType == XmlPullParser.END_TAG && depth == startDepth)) {
+        if (eventType == XmlPullParser.TEXT) sb.append(text)
+        next()
+    }
+    return sb.toString()
 }
 
 private fun readWorkbook(zip: ZipFile): String {

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_title">Edit PDF</string>
+    <string name="editor_choose_pdf">Choose PDF</string>
+    <string name="editor_empty_hint">Open a PDF to edit text, add images, draw, insert shapes, or add clickable links — 100% offline on a copy.</string>
+    <string name="editor_scanned_notice">This page appears to be a scanned image. You can still add overlays, or run OCR to make its text searchable.</string>
+    <string name="editor_run_ocr">Make searchable (OCR)</string>
+    <string name="editor_tap_text_hint">Tap detected text to replace it, or use the tools below.</string>
+    <string name="editor_tool_select">Move</string>
+    <string name="editor_tool_text">Text</string>
+    <string name="editor_tool_image">Image</string>
+    <string name="editor_tool_draw">Draw</string>
+    <string name="editor_tool_shape">Shape</string>
+    <string name="editor_tool_link">Link</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_delete">Delete selected</string>
+    <string name="editor_save_copy">Save copy</string>
+    <string name="editor_saved">Edited copy saved</string>
+    <string name="editor_save_failed">Could not save the edited PDF.</string>
+    <string name="editor_open_failed">Could not open this PDF.</string>
+    <string name="editor_password_hint">Enter PDF password</string>
+    <string name="editor_add_text_title">Add text</string>
+    <string name="editor_edit_text_title">Edit text</string>
+    <string name="editor_text_placeholder">Type text (English or Hindi)</string>
+    <string name="editor_cover_original">Cover original text</string>
+    <string name="editor_add_link_title">Add clickable link</string>
+    <string name="editor_link_placeholder">https://example.com or mailto:</string>
+    <string name="editor_link_invalid">Enter a valid web URL or email link.</string>
+    <string name="editor_shape_rect">Rectangle</string>
+    <string name="editor_shape_circle">Circle</string>
+    <string name="editor_shape_line">Line</string>
+    <string name="editor_shape_highlight">Highlight</string>
+    <string name="editor_page_counter">Page %1$d of %2$d</string>
+    <string name="editor_send_onesend">Send via OneSend</string>
+    <string name="editor_resize_smaller">Smaller</string>
+    <string name="editor_resize_larger">Larger</string>
+</resources>

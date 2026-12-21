@@ -14,7 +14,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import com.codewithrish.pdfreader.R
 import androidx.compose.ui.unit.dp
 import com.codewithrish.pdfreader.core.designsystem.component.CwrCardView
 import com.codewithrish.pdfreader.core.designsystem.component.CwrPreviews
@@ -41,13 +43,13 @@ fun LanguageSettingsContent(
             .padding(16.dp)
     ) {
         LanguageSettingItem(
-            title = "English",
+            title = stringResource(R.string.language_english),
             isSelected = state.appLanguage == AppLanguage.ENGLISH,
             onClick = { onEvent(SettingsUiEvent.UpdateAppLanguage(AppLanguage.ENGLISH)) },
             shape = firstItemRoundedCornerShape()
         )
         LanguageSettingItem(
-            title = "हिन्दी",
+            title = stringResource(R.string.language_hindi),
             isSelected = state.appLanguage == AppLanguage.HINDI,
             onClick = { onEvent(SettingsUiEvent.UpdateAppLanguage(AppLanguage.HINDI)) },
             shape = lastItemRoundedCornerShape()

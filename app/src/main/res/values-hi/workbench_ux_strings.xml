@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workbench_cta_unlock">PDF अनलॉक करें</string>
+    <string name="workbench_cta_compress">PDF कंप्रेस करें</string>
+    <string name="workbench_cta_sign">PDF पर हस्ताक्षर करें</string>
+    <string name="workbench_cta_watermark">वॉटरमार्क जोड़ें</string>
+    <string name="workbench_cta_protect">PDF लॉक करें</string>
+    <string name="workbench_cta_saved">सहेजा गया</string>
+    <string name="workbench_password_label">PDF पासवर्ड</string>
+    <string name="workbench_done_snackbar">हो गया — प्रीव्यू, सेव या शेयर करने के लिए तैयार।</string>
+    <string name="workbench_saved_snackbar">कॉपी स्टोरेज में सहेजी गई।</string>
+    <string name="workbench_share_snackbar">शेयर शीट खुल रही है…</string>
+    <string name="workbench_onesend_snackbar">OneSend खुल रहा है…</string>
+
+    <string name="watermark_style">वॉटरमार्क स्टाइल</string>
+    <string name="watermark_style_diagonal">तिरछा</string>
+    <string name="watermark_style_center">बीच में</string>
+    <string name="watermark_style_tiled">ग्रिड (टाइल)</string>
+    <string name="watermark_style_top">ऊपर बैनर</string>
+    <string name="watermark_style_bottom">नीचे स्टैम्प</string>
+    <string name="watermark_angle">कोण: %1$d°</string>
+    <string name="watermark_size">फ़ॉन्ट आकार: %1$d</string>
+    <string name="watermark_opacity">पारदर्शिता: %1$d%%</string>
+    <string name="watermark_color">रंग</string>
+    <string name="watermark_preview">लाइव वॉटरमार्क प्रीव्यू</string>
+    <string name="watermark_sample_text">गोपनीय</string>
+
+    <string name="sign_mode_draw">हस्ताक्षर बनाएँ</string>
+    <string name="sign_mode_type">नाम टाइप करें</string>
+    <string name="sign_saved_title">सहेजे गए हस्ताक्षर</string>
+    <string name="sign_draw_hint">नीचे अपना हस्ताक्षर बनाएँ</string>
+    <string name="sign_placeholder">उंगली से यहाँ हस्ताक्षर करें</string>
+    <string name="sign_save_button">सहेजें और उपयोग करें</string>
+    <string name="sign_saved_toast">भविष्य के लिए हस्ताक्षर सहेजा गया।</string>
+    <string name="sign_clear">साफ़ करें</string>
+    <string name="sign_delete">हस्ताक्षर हटाएँ</string>
+    <string name="sign_clear_selection">चयन हटाएँ</string>
+    <string name="sign_expand_fullscreen">फ़ुल स्क्रीन</string>
+    <string name="sign_close_fullscreen">फ़ुल स्क्रीन बंद करें</string>
+    <string name="sign_fullscreen_hint">साफ़ हस्ताक्षर के लिए नीचे लाइन पर लिखें</string>
+</resources>

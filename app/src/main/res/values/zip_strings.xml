@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zip_title">Extract ZIP</string>
+    <string name="zip_choose">Choose ZIP file</string>
+    <string name="zip_empty_hint">Open a ZIP archive to extract all files safely into its current folder — 100% offline. You can also open any .zip from your file manager with One App.</string>
+    <string name="zip_extract_here">Extract here</string>
+    <string name="zip_choose_folder">Choose folder</string>
+    <string name="zip_destination_same">Current folder: %1$s</string>
+    <string name="zip_destination_fallback">Android did not grant write access to the source folder. Extracting to Downloads/OneApp/%1$s, or choose a folder below.</string>
+    <string name="zip_meta">%1$d files · %2$d entries</string>
+    <string name="zip_extracting">Extracting %1$d of %2$d files…</string>
+    <string name="zip_done">Extracted %1$d files</string>
+    <string name="zip_saved_to">Saved to: %1$s</string>
+    <string name="zip_open_error">Could not read this ZIP archive.</string>
+    <string name="zip_extract_error">Could not extract this ZIP archive.</string>
+    <string name="zip_preview_title">Contents preview</string>
+    <string name="zip_more_entries">…and %1$d more</string>
+</resources>
